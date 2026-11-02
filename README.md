@@ -34,6 +34,7 @@ Lectures are released one at a time alongside the LinkedIn newsletter.
 | 03 | k-Nearest Neighbours | How far can you get with no model at all? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/03-k-nearest-neighbours/) |
 | 04 | Naive Bayes | Why does a wrong independence assumption still work? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/04-naive-bayes/) |
 | 05 | Support Vector Machines | What does 'maximum margin' buy you, and what is a kernel really doing? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/05-support-vector-machines/) |
+| P1 | Part I project: five models, 50,000 film reviews | Which Part I classifier reads a review best, and do the claims made in Part I hold on real data? | [Read project](https://drmshoaib.github.io/whats-under-the-hood/p1-part-i-project/) |
 
 ## Repository structure
 
@@ -50,6 +51,8 @@ whats-under-the-hood/
 ├── 04-naive-bayes/
 │   └── index.html
 ├── 05-support-vector-machines/
+│   └── index.html
+├── p1-part-i-project/
 │   └── index.html
 ├── assets/
 ├── index.html

@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="What's Under the Hood? P1: Which Part I classifier reads a review best, and do the claims made in Part I hold on real data?">
+<meta property="og:type" content="article">
+<meta property="og:title" content="P1 Part I project: five models, 50,000 film reviews · What&#x27;s Under the Hood?">
+<meta property="og:description" content="Which Part I classifier reads a review best, and do the claims made in Part I hold on real data?">
+<meta property="og:url" content="https://drmshoaib.github.io/whats-under-the-hood/p1-part-i-project/">
+<meta property="og:image" content="https://drmshoaib.github.io/whats-under-the-hood/p1-part-i-project/cover-p1-part-i-project.png">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="Dr. Muhammad Shoaib">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P1 Part I project: five models, 50,000 film reviews · What's Under the Hood?</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1a1a1a;
+    --muted: #555;
+    --accent: #1f4e79;
+    --accent-light: #2e6da4;
+    --border: #d8dee4;
+    --code-bg: #f5f7f9;
+    --table-stripe: #f6f8fa;
+    --box-bg: #f0f6ff;
+    --box-border: #b8d4f0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171a;
+      --fg: #e6e6e6;
+      --muted: #a8b0b8;
+      --accent: #7fb8e6;
+      --accent-light: #9cc9ee;
+      --border: #333a42;
+      --code-bg: #1d2226;
+      --table-stripe: #1b1f23;
+      --box-bg: #16232e;
+      --box-border: #2a4a63;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: Georgia, "Times New Roman", serif;
+    line-height: 1.65;
+    margin: 0;
+    padding: 0;
+    font-size: 18px;
+  }
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 48px 28px 120px;
+  }
+  header.title {
+    border-bottom: 3px solid var(--accent);
+    padding-bottom: 20px;
+    margin-bottom: 40px;
+  }
+  header.title h1 {
+    font-size: 2.2rem;
+    margin: 0 0 6px;
+    color: var(--accent);
+    line-height: 1.2;
+  }
+  header.title .subtitle {
+    color: var(--muted);
+    font-style: italic;
+    font-size: 1.05rem;
+  }
+  h2 {
+    color: var(--accent);
+    font-size: 1.6rem;
+    margin-top: 2.4em;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    color: var(--accent-light);
+    font-size: 1.25rem;
+    margin-top: 1.8em;
+  }
+  h4 {
+    font-size: 1.08rem;
+    margin-top: 1.4em;
+    color: var(--fg);
+  }
+  p { margin: 0.9em 0; }
+  a { color: var(--accent-light); }
+  strong { color: var(--fg); }
+  code {
+    font-family: "SF Mono", "Consolas", "Menlo", monospace;
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.85em;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    line-height: 1.5;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.82rem;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1.4em 0;
+    font-size: 0.92rem;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    display: block;
+    overflow-x: auto;
+    white-space: normal;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 9px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  tbody tr:nth-child(even) { background: var(--table-stripe); }
+  blockquote {
+    border-left: 4px solid var(--accent-light);
+    margin: 1.2em 0;
+    padding: 4px 18px;
+    color: var(--muted);
+    background: var(--box-bg);
+    border-radius: 0 6px 6px 0;
+  }
+  ul, ol { padding-left: 1.6em; }
+  li { margin: 0.4em 0; }
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2.5em 0;
+  }
+  .box {
+    background: var(--box-bg);
+    border: 1px solid var(--box-border);
+    border-radius: 8px;
+    padding: 4px 20px;
+    margin: 1.4em 0;
+  }
+  .toc {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 26px;
+    margin-bottom: 40px;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 0.9rem;
+  }
+  .toc h2 {
+    border: none;
+    margin: 0 0 10px;
+    font-size: 1.15rem;
+    padding: 0;
+  }
+  .toc ol { columns: 2; column-gap: 36px; margin: 0; }
+  .toc a { text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  mjx-container { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+  figure { margin: 1.8em 0; }
+  .fig-wrap {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 18px 10px;
+  }
+  figure svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+  figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 10px;
+    font-style: italic;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    text-align: center;
+  }
+</style>
+<style id="layout-override">
+  .wrap { display:flex; max-width:none; margin:0; padding:0; align-items:flex-start; }
+  .sidebar { position:sticky; top:0; align-self:flex-start; width:290px; min-width:290px;
+    height:100vh; overflow-y:auto; padding:24px 20px; border-right:1px solid var(--border);
+    background:var(--code-bg); font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .content { flex:1; min-width:0; padding:44px 56px 120px; }
+  .sb-index { display:block; background:var(--accent); color:#fff; text-decoration:none;
+    font-weight:600; font-size:0.9rem; text-align:center; padding:10px 14px; border-radius:8px;
+    margin-bottom:18px; }
+  .sb-index:hover { opacity:0.9; }
+  .sidebar .toc { position:static; margin:0 0 18px; padding:0; background:none;
+    border:none; border-radius:0; }
+  .sidebar .toc h2 { font-size:0.9rem; margin:0 0 8px; border:none; padding:0; }
+  .sidebar .toc ol { columns:1; font-size:0.8rem; padding-left:1.3em; line-height:1.5; }
+  .sidebar .toc a { color:var(--fg); }
+  .sidebar .toc a:hover { color:var(--accent); }
+  .sb-nav { display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--border);
+    padding-top:16px; margin-top:4px; }
+  .sb-nav a { font-size:0.82rem; text-decoration:none; color:var(--accent); font-weight:600; }
+  .sb-nav .lbl { display:block; font-size:0.68rem; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--muted); font-weight:400; }
+  @media (max-width: 820px) {
+    .wrap { flex-direction:column; }
+    .sidebar { position:static; width:auto; min-width:0; height:auto; overflow:visible;
+      border-right:none; border-bottom:1px solid var(--border); }
+    .sidebar .toc ol { columns:2; }
+    .content { padding:28px 20px 80px; }
+  }
+  header.title h1 { overflow-wrap:break-word; }
+  @media (max-width: 820px){ header.title h1 { font-size:1.7rem; } }
+  /* mobile-overflow fix */
+  mjx-container[display="true"] { min-width:0 !important; overflow-x:auto; overflow-y:hidden; max-width:100%; }
+  @media (max-width: 820px){
+    .wrap { align-items:stretch; }
+    .sidebar, .content { width:100%; max-width:100%; min-width:0; }
+    pre, table, figure, .box, blockquote { max-width:100%; }
+    /* long inline formulas: swipeable instead of widening the page; no scrollbar chrome */
+    mjx-container:not([display="true"]) { display:inline-block; max-width:100%; overflow-x:auto;
+      overflow-y:hidden; vertical-align:middle; scrollbar-width:none; }
+    mjx-container:not([display="true"])::-webkit-scrollbar { display:none; }
+  }
+
+  /* --- public site theme: always light, matching the landing page palette --- */
+  html:root { color-scheme: light;
+    --bg:#ffffff; --fg:#0d1b2a; --muted:#52606d; --accent:#0a5f9e; --accent-light:#0b8fd8;
+    --border:#d9e2ec; --code-bg:#f7fafc; --table-stripe:#f7fafc; --box-bg:#eef6fc; --box-border:#c6dcec; }
+  /* --- series branding (release build) --- */
+  .sb-series { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--fg);
+    font-weight:700; font-size:0.95rem; margin-bottom:14px; }
+  .sb-series img { width:44px; height:44px; border-radius:8px; }
+  .sb-soon { display:block; font-size:0.82rem; color:var(--muted); }
+  .sb-soon .lbl { display:block; font-size:0.68rem; text-transform:uppercase; letter-spacing:.06em; }
+  header.title .eyebrow { margin:0 0 8px; color:var(--accent-light); font-weight:700; letter-spacing:.08em;
+    text-transform:uppercase; font-size:0.8rem; font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; }
+  header.title .meta { margin-top:10px; font-size:0.9rem; color:var(--muted);
+    font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .plain-ref { text-decoration:underline dotted; text-underline-offset:3px; }
+</style>
+<script data-goatcounter="https://whatsunderthehood.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<div class="wrap">
+<aside class="sidebar">
+<a class="sb-series" href="../"><img src="../assets/series-logo.svg" alt=""><span>What's Under the Hood?</span></a>
+<a class="sb-index" href="../">&larr; Series index</a>
+<nav class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#s1">The question and the claims</a></li>
+    <li><a href="#s2">The data, and cleaning it</a></li>
+    <li><a href="#s3">One shared representation</a></li>
+    <li><a href="#s4">Results at a glance</a></li>
+    <li><a href="#s5">Lecture 1: least squares on 0/1 labels</a></li>
+    <li><a href="#s6">Lecture 2: logistic regression</a></li>
+    <li><a href="#s7">Lecture 3: nearest neighbours</a></li>
+    <li><a href="#s8">Lecture 4: Naive Bayes</a></li>
+    <li><a href="#s9">Lecture 5: support vectors</a></li>
+    <li><a href="#s10">Who wins with little data?</a></li>
+    <li><a href="#s11">Validation and test disagree</a></li>
+    <li><a href="#s12">Conclusions</a></li>
+    <li><a href="#s13">Taking it further</a></li>
+    <li><a href="#s14">References</a></li>
+  </ol>
+</nav>
+<div class="sb-nav"><a href="../05-support-vector-machines/"><span class="lbl">&larr; Previous</span>Support Vector Machines</a><span class="sb-soon"><span class="lbl">Next &rarr;</span>Decision Trees &middot; coming next week</span></div>
+</aside>
+<main class="content">
+<header class="title">
+  <p class="eyebrow">What's Under the Hood? &middot; P1 &middot; Week 6</p>
+  <h1>Part I project: five models, 50,000 film reviews</h1>
+  <div class="subtitle">Linear regression, logistic regression, nearest neighbours, Naive Bayes and the support vector machine, tested on the same data</div>
+  <div class="meta">Dr. Muhammad Shoaib &middot; Applied Mathematics &amp; Data Science &middot; <a href="https://www.linkedin.com/newsletters/7510688077275648000/">LinkedIn newsletter</a> &middot; the notebook behind every number is linked below.</div>
+</header>
+
+<p>Part I developed five classifiers, one per lecture, and each lecture made claims about how its method behaves. This project puts all five to work on one problem, deciding whether an IMDb film review is positive or negative, and checks one claim from each lecture against the results. Everything here comes from a single notebook that downloads the data, cleans it, fits the models and draws the figures. The numbers quoted on this page are copied from its saved outputs.</p>
+
+<div class="box">
+<p style="margin-top:0"><strong>The notebook.</strong> <a href="https://github.com/drmshoaib/whats-under-the-hood/blob/main/p1-part-i-project/p1_part_i_project.ipynb">Read it on GitHub</a> with all outputs, <a href="https://colab.research.google.com/github/drmshoaib/whats-under-the-hood/blob/main/p1-part-i-project/p1_part_i_project.ipynb">open it in Google Colab</a> to run it in the browser, or <a href="p1_part_i_project.ipynb" download>download it</a>. A full run takes several minutes on a laptop and downloads about 41&nbsp;MB of data on first use.</p>
+<p style="margin-bottom:0">It uses Python with NumPy, pandas, SciPy, scikit-learn, matplotlib and pyarrow. The saved outputs were produced with Python 3.14 and scikit-learn 1.8; the editable source (<a href="p1_source.py">p1_source.py</a>) and the script that rebuilds the notebook (<a href="build_notebook.py">build_notebook.py</a>) are in the same folder.</p>
+</div>
+
+<hr>
+
+<h2 id="s1">1. The question and the claims</h2>
+
+<p>Each review is a piece of free text with a label, positive or negative. The task is to predict the label from the words. The five claims under test, one per lecture:</p>
+
+<table>
+<thead><tr><th>Lecture</th><th>Claim tested</th></tr></thead>
+<tbody>
+<tr><td><a href="../01-linear-regression/">1 Linear regression</a></td><td>Least squares on 0/1 labels is not a probability model: its predictions leave $[0,1]$.</td></tr>
+<tr><td><a href="../02-logistic-regression/">2 Logistic regression</a></td><td>The coefficients read as word evidence, and the probabilities are calibrated.</td></tr>
+<tr><td><a href="../03-k-nearest-neighbours/">3 $k$-nearest neighbours</a></td><td>Accuracy depends on $k$, and distances behave badly in very high dimension.</td></tr>
+<tr><td><a href="../04-naive-bayes/">4 Naive Bayes</a></td><td>The classifier is good but its probabilities are overconfident.</td></tr>
+<tr><td><a href="../05-support-vector-machines/">5 Support vector machine</a></td><td>The solution depends only on the support vectors; the other reviews can be deleted.</td></tr>
+</tbody>
+</table>
+
+<p>A sixth test compares the models as the training set grows. Ng and Jordan (2002) found that a generative classifier such as Naive Bayes approaches its best error with fewer examples than a discriminative one such as logistic regression, which then overtakes it given enough data.</p>
+
+<p>The protocol is the one the lectures recommend. Hyperparameters are chosen on a validation split taken from the training set (80% for fitting, 20% for validation, stratified by label). Each final model is refitted on the whole training set and scored once on the test set. All random choices are seeded.</p>
+
+<h2 id="s2">2. The data, and cleaning it</h2>
+
+<p>The Large Movie Review Dataset (Maas et al., 2011) has 25,000 training and 25,000 test reviews from IMDb, each labelled positive or negative and exactly balanced between the two. The notebook downloads the Parquet copy that the Stanford NLP group publishes on Hugging Face and checks it against SHA-256 checksums written into the code. If the files ever change, the notebook stops instead of quietly producing different numbers.</p>
+
+<p>Every later result depends on the data, so the cleaning is done in the open and is meant to be read as an example of practice. Each problem is handled the same way: show the evidence, explain why it matters to the models, fix it with a function whose effect is logged, and finish with assertions that fail loudly if a later change breaks a guarantee. The same rules are applied to both splits.</p>
+
+<p><strong>First look.</strong> Nothing is missing and the classes are balanced. Reviews run from 4 to 2,470 words with a median of about 170, and the shortest are short but genuine (&ldquo;I wouldn't rent this one even on dollar rental night.&rdquo;), so no length filter is needed.</p>
+
+<figure>
+<div class="fig-wrap"><img src="figures/p1_data_lengths.png" alt="Histogram of words per review for the training and test sets, on a log scale; the two distributions overlap almost exactly, peaking near 130 words" style="display:block;max-width:100%;height:auto;margin:0 auto"></div>
+<figcaption>Review lengths in the training and test sets (log scale). The two splits have almost the same distribution.</figcaption>
+</figure>
+
+<p><strong>Markup.</strong> The reviews were scraped from web pages and some HTML survived: the line-break tag <code>&lt;br /&gt;</code> occurs 201,941 times and appears in 58% of reviews. Left in, it becomes a &ldquo;word&rdquo; <code>br</code> in most reviews, carrying no sentiment. The obvious fix, deleting everything between <code>&lt;</code> and <code>&gt;</code>, is wrong. Reviewers typed <code>&lt;grin&gt;</code>, <code>&lt; Cough &gt;</code> and <code>&lt;SPOILER&gt;</code> themselves, and a blanket rule deletes their words with the markup. The notebook instead names the tags it removes (line breaks, horizontal rules and italics, the only markup present) and replaces each with a space so that the words either side of a line break do not run together. Character entities such as <code>&amp;#8230;</code> (an ellipsis) are decoded. This changes 29,204 reviews and removes none.</p>
+
+<p><strong>Duplicates.</strong> A review that appears twice in the training set is learned from twice; one that appears twice in the test set is scored twice. The training set has 96 exact extra copies and 3 more that differ only in case, punctuation or spacing, found by comparing a normalised key. The test set has 199 and 3. Before dropping copies the notebook checks that they agree on the label: if two copies disagreed, one would be mislabelled and there would be no way to tell which. None disagreed.</p>
+
+<p><strong>Leakage.</strong> A test review that also appears in the training set measures memory, not generalisation. 123 test reviews were also in the training set. They are removed from the test set and kept for training, since the training data is what the models learn from and the test set only has to be unseen.</p>
+
+<table>
+<thead><tr><th>Step</th><th>Training reviews</th><th>Test reviews</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td>Downloaded and verified</td><td>25,000</td><td>25,000</td><td>SHA-256 checksums match</td></tr>
+<tr><td>Markup removed, entities decoded</td><td>25,000</td><td>25,000</td><td>29,204 reviews changed</td></tr>
+<tr><td>Duplicates removed within each split</td><td>24,901</td><td>24,798</td><td>no label conflicts</td></tr>
+<tr><td>Test reviews also in training removed</td><td>24,901</td><td>24,675</td><td>123 removed</td></tr>
+</tbody>
+</table>
+
+<h2 id="s3">3. One shared representation</h2>
+
+<p>Every model sees the same vocabulary: lower-cased words that occur in at least 5 training reviews and in at most half of them, 28,168 words in all. Each review becomes a vector of word counts $c\in\mathbb{N}^{p}$. Naive Bayes receives the counts unchanged, because the multinomial model of Lecture 4 is defined on counts. The other four models receive TF-IDF vectors scaled to unit length, so that a long review does not outweigh a short one and words found everywhere carry little weight. An average review uses 118 distinct words, so 99.6% of each vector is zero.</p>
+
+<p>The vocabulary is built from training text only. With 28,168 features and 24,901 training reviews there are more features than examples, the regime in which ordinary least squares has no unique solution (Lecture 1) and in which controlling capacity through the margin matters (Lecture 5).</p>
+
+<h2 id="s4">4. Results at a glance</h2>
+
+<p>All five models were scored once on the same 24,675 cleaned test reviews. ROC-AUC uses each model's real-valued score; the expected calibration error (ECE) applies only to models that produce probabilities. For $k$-NN the time is prediction time, since the method has no training step.</p>
+
+<table>
+<thead><tr><th>Model</th><th>Hyperparameter</th><th>Test accuracy</th><th>ROC-AUC</th><th>ECE</th><th>Time (s)</th></tr></thead>
+<tbody>
+<tr><td>Logistic regression</td><td>$C=3$</td><td>89.2%</td><td>0.959</td><td>0.036</td><td>0.26</td></tr>
+<tr><td>Linear regression (ridge)</td><td>$\lambda=3$</td><td>89.0%</td><td>0.956</td><td>&ndash;</td><td>0.21</td></tr>
+<tr><td>Support vector machine</td><td>$C=1$</td><td>88.5%</td><td>0.954</td><td>&ndash;</td><td>2.19</td></tr>
+<tr><td>Naive Bayes</td><td>$\alpha=0.1$</td><td>82.2%</td><td>0.896</td><td>0.150</td><td>0.01</td></tr>
+<tr><td>$k$-nearest neighbours</td><td>$k=51$</td><td>80.7%</td><td>0.894</td><td>&ndash;</td><td>33.9</td></tr>
+</tbody>
+</table>
+
+<p>The three linear models finish within a point of one another. The sections below take the claims in lecture order.</p>
+
+<h2 id="s5">5. Lecture 1: least squares on 0/1 labels</h2>
+
+<p>Code the labels as $y\in\{0,1\}$, fit $\hat y=x^\top\beta+\beta_0$ by least squares and call a review positive when $\hat y>0.5$. With 28,169 parameters and 24,901 reviews, $X^\top X$ is singular and there are infinitely many exact solutions. Ordinary least squares returns one of them: it classifies every training review correctly and only 62.1% of the test reviews, and 60.8% of its test predictions lie outside $[0,1]$, from $-4.17$ to $4.77$. This is the $p\ge n$ failure of <a href="../01-linear-regression/">Lecture 1</a>, an exact fit that does not generalise.</p>
+
+<p>Ridge regression adds the penalty $\lambda\|\beta\|^2$, which makes the solution unique and stable. With $\lambda=3$ it reaches 89.0%, a fraction of a point behind logistic regression. As a classifier, least squares is fine. Its outputs are still not probabilities: 14.6% of ridge's test predictions lie outside $[0,1]$.</p>
+
+<figure>
+<div class="fig-wrap"><img src="figures/p1_lecture1_out_of_range.png" alt="Histograms of ridge predictions on the test set for negative and positive reviews, with dashed lines at 0 and 1; both histograms extend beyond the dashed lines" style="display:block;max-width:100%;height:auto;margin:0 auto"></div>
+<figcaption>Ridge predictions on the test set, split by true label. Everything left of 0 or right of 1 is a &ldquo;probability&rdquo; that cannot be one.</figcaption>
+</figure>
+
+<h2 id="s6">6. Lecture 2: logistic regression</h2>
+
+<p>Logistic regression models $P(y=1\mid x)=\sigma(x^\top\beta+\beta_0)$ and is fitted by penalised maximum likelihood, with $C=3$ chosen on validation. It is the most accurate of the five (89.2%), and its largest coefficients read as sentiment:</p>
+
+<ul>
+<li><strong>Most negative:</strong> <em>worst</em> (&minus;14.7), <em>waste</em> (&minus;10.6), <em>awful</em> (&minus;10.4), <em>bad</em> (&minus;9.4), <em>boring</em> (&minus;9.2), <em>poor</em> (&minus;8.4).</li>
+<li><strong>Most positive:</strong> <em>excellent</em> (+10.1), <em>great</em> (+9.2), <em>7</em> (+8.9), <em>perfect</em> (+8.5), <em>wonderful</em> (+7.1), <em>best</em> (+7.0), <em>8</em> (+6.6).</li>
+</ul>
+
+<p>Two of the strongest positive features are the digits 7 and 8. Reviewers often end with their own score, &ldquo;7/10&rdquo;, so part of what the model has learned is to read the reviewer's rating. That is not leakage in the technical sense, because the score is part of the review text, but it shows why a model's coefficients should be read before its explanation of the data is trusted. Its probabilities are close to calibrated (ECE 0.036; see the figure in Section 8).</p>
+
+<h2 id="s7">7. Lecture 3: nearest neighbours</h2>
+
+<p>$k$-NN classifies a review by majority vote among the $k$ most similar training reviews, with similarity the cosine of the angle between TF-IDF vectors. Validation accuracy rises from 78.6% at $k=1$ to a peak of 84.6% at $k=51$, then falls as the vote is diluted by dissimilar reviews. On the test set $k$-NN is the weakest model (80.7%) and by far the slowest, since it compares every test review with every training review.</p>
+
+<p>The geometry explains the weakness. The median cosine similarity between a test review and its <em>nearest</em> training review is 0.155, against 0.035 for a typical training review, and for 99% of test reviews no training review reaches 0.3. The nearest neighbour shares a few words with the query and little else. This is the curse of dimensionality from <a href="../03-k-nearest-neighbours/">Lecture 3</a>, measured.</p>
+
+<figure>
+<div class="fig-wrap"><img src="figures/p1_lecture3_knn.png" alt="Left: validation accuracy against k on a log scale, peaking at k equals 51. Right: histograms of cosine similarity to the nearest training review, centred near 0.15, and to a typical training review, centred near 0.03" style="display:block;max-width:100%;height:auto;margin:0 auto"></div>
+<figcaption>Left: validation accuracy against $k$. Right: similarity of each test review to its nearest training review and to a typical one. Even the nearest neighbour is far away.</figcaption>
+</figure>
+
+<h2 id="s8">8. Lecture 4: Naive Bayes</h2>
+
+<p>Multinomial Naive Bayes multiplies per-word evidence as if words were independent given the class. It is the fastest model to train (about a hundredth of a second) and reaches 82.2%. <a href="../04-naive-bayes/">Lecture 4</a> predicted that its probabilities would be overconfident, because correlated words such as <em>awful</em> and <em>terrible</em> are counted as separate pieces of evidence. They are:</p>
+
+<table>
+<thead><tr><th>Model</th><th>Reviews given probability above 99%</th><th>Accuracy on those reviews</th></tr></thead>
+<tbody>
+<tr><td>Naive Bayes</td><td>79.2%</td><td>87.5%</td></tr>
+<tr><td>Logistic regression</td><td>13.5%</td><td>99.6%</td></tr>
+</tbody>
+</table>
+
+<p>A calibrated model would be right on about 99% of the reviews it is 99% sure about. Naive Bayes is that sure about four reviews in five and wrong on one in eight of them. Its expected calibration error (0.150) is four times that of logistic regression (0.036).</p>
+
+<figure>
+<div class="fig-wrap"><img src="figures/p1_lecture4_calibration.png" alt="Calibration curves on the test set: logistic regression close to the diagonal; Naive Bayes flat between 0.55 and 0.75 across most predicted probabilities, at 0.17 in the lowest bin and 0.88 in the highest" style="display:block;max-width:440px;width:100%;height:auto;margin:0 auto"></div>
+<figcaption>Calibration on the test set. Points on the diagonal are calibrated. Logistic regression is close to it and slightly underconfident at the top; Naive Bayes's lowest bin is 17% positive and its highest only 88%.</figcaption>
+</figure>
+
+<h2 id="s9">9. Lecture 5: support vectors</h2>
+
+<p>The linear soft-margin SVM minimises $\tfrac12\|w\|^2+C\sum_i\max(0,\,1-y_i f(x_i))$ with $f(x)=w^\top x+b$ and $y_i\in\{-1,+1\}$. By the KKT conditions a training review has non-zero dual weight only if $y_i f(x_i)\le 1$, that is, if it sits on the edge of the margin or inside it. scikit-learn's <code>LinearSVC</code> does not report the dual weights, so the notebook counts the reviews with $y_i f(x_i)\le 1+10^{-3}$, and checks the count on a subsample of 4,000 reviews against the kernel solver <code>SVC</code>, which lists its support vectors explicitly: 2,729 against 2,727.</p>
+
+<p>At $C=1$, 10,209 of the 24,901 training reviews (41.0%) are support vectors. Edition #05 claimed the rest can be deleted without changing the classifier. Refitting on the support vectors alone reproduces the full model's predictions on 100.00% of the test reviews. The claim holds. What the small worked examples of <a href="../05-support-vector-machines/">Lecture 5</a> do not show is how large a share of the data the support vectors become on real, overlapping text, and how strongly that share depends on $C$.</p>
+
+<figure>
+<div class="fig-wrap"><img src="figures/p1_lecture5_support_vectors.png" alt="Fraction of training reviews that are support vectors against C on a log scale, falling from 0.99 at C equals 0.01 to 0.35 at C equals 10, with the chosen C equals 1 marked" style="display:block;max-width:560px;width:100%;height:auto;margin:0 auto"></div>
+<figcaption>Share of training reviews that are support vectors as $C$ grows: 99% at $C=0.01$, 41% at the chosen $C=1$, 35% at $C=10$. A small $C$ widens the margin and draws more reviews into it.</figcaption>
+</figure>
+
+<h2 id="s10">10. Who wins with little data?</h2>
+
+<p>Each model was trained on random subsets of the training set, from 50 reviews to all 24,901, with five repeats at each size below the full set, and scored on the full test set. Hyperparameters were held at the values chosen above.</p>
+
+<figure>
+<div class="fig-wrap"><img src="figures/p1_learning_curves.png" alt="Test accuracy against number of training reviews on a log scale for five models; the three linear models overlap at the top, Naive Bayes is below them at every size, and k-NN is lowest at small sizes" style="display:block;max-width:100%;height:auto;margin:0 auto"></div>
+<figcaption>Learning curves: mean test accuracy over five random subsets at each size, with error bars of one standard deviation.</figcaption>
+</figure>
+
+<p>Ng and Jordan's crossover does not appear. Logistic regression is ahead of Naive Bayes at every size, from 50 reviews (68.9% against 65.3%) upwards, and the gap widens with more data. The three linear models are almost indistinguishable throughout. $k$-NN is the weakest model with little data and the most variable, because with few reviews the nearest neighbours are a matter of chance.</p>
+
+<p>Two objections could be raised on Naive Bayes's behalf: it was held at the smoothing value tuned on the full training set, and it sees raw counts where the others see TF-IDF. The notebook removes both as far as possible. At each of the four smallest sizes, three variants of Naive Bayes (counts, word present or absent, TF-IDF) and logistic regression each get whichever hyperparameter gives the best <em>test</em> accuracy at that size. Choosing hyperparameters on the test set is never a valid way to report a model; it is used here only as an upper bound, to ask whether any tuning could close the gap. None does: the best Naive Bayes variant reaches 68.3% at 50 reviews against 69.6% for logistic regression, and the gap is larger at 100, 200 and 500.</p>
+
+<p>Two explanations remain open and are not tested. The crossover may lie below 50 reviews here. And every model's vocabulary and IDF weights come from all 24,901 training texts, unlabelled information the models receive even when they see only a few labels, which may help the discriminative models more.</p>
+
+<h2 id="s11">11. Validation and test disagree</h2>
+
+<p>The validation split is supposed to predict performance on new data. For every model, validation accuracy came out higher than test accuracy:</p>
+
+<table>
+<thead><tr><th>Model</th><th>Validation</th><th>Test</th><th>Test minus validation</th></tr></thead>
+<tbody>
+<tr><td>Linear regression (ridge)</td><td>89.9%</td><td>89.0%</td><td>&minus;0.8</td></tr>
+<tr><td>Logistic regression</td><td>89.8%</td><td>89.2%</td><td>&minus;0.6</td></tr>
+<tr><td>$k$-NN ($k=51$)</td><td>84.6%</td><td>80.7%</td><td>&minus;3.8</td></tr>
+<tr><td>Naive Bayes</td><td>85.3%</td><td>82.2%</td><td>&minus;3.1</td></tr>
+<tr><td>Support vector machine</td><td>89.4%</td><td>88.5%</td><td>&minus;0.9</td></tr>
+</tbody>
+</table>
+
+<p>The validation models were trained on 20% fewer reviews than the final ones, which should make validation pessimistic, so the gap needs another explanation. A likely one is in how the dataset was built. According to its documentation, the training and test sets contain reviews of disjoint sets of films, whereas the validation split here is a random sample of training reviews and so shares films with the reviews used for fitting. Reviews of the same film share actor names, character names and plot words, which help on the validation split and not on the test set. That would also explain why $k$-NN, which matches reviews on shared words, shows the largest gap. The copy of the data used here does not record which film each review is about, so this cannot be tested directly.</p>
+
+<p>The general point stands. A validation split is only as good as its resemblance to the data the model will face. When the test data are grouped (by film, patient, customer or period), the validation split should be grouped in the same way.</p>
+
+<h2 id="s12">12. Conclusions</h2>
+
+<table>
+<thead><tr><th>Lecture</th><th>Claim</th><th>Verdict</th><th>Evidence</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Least squares on 0/1 labels does not give probabilities</td><td>Confirmed</td><td>61% of OLS and 15% of ridge test predictions lie outside $[0,1]$; OLS fits the training set perfectly and fails on the test set</td></tr>
+<tr><td>2</td><td>Coefficients are readable; probabilities are calibrated</td><td>Confirmed</td><td>Most accurate model; largest weights are sentiment words (and review scores); ECE 0.036</td></tr>
+<tr><td>3</td><td>Accuracy depends on $k$; distance degrades in high dimension</td><td>Confirmed</td><td>Best $k=51$; median nearest-neighbour similarity 0.155; weakest and slowest model</td></tr>
+<tr><td>4</td><td>Naive Bayes is overconfident</td><td>Confirmed</td><td>79% of reviews get probability above 99%, of which 87.5% are right; ECE 0.150</td></tr>
+<tr><td>5</td><td>Non-support vectors can be deleted without changing the model</td><td>Confirmed</td><td>Refitting on the 41% that are support vectors reproduces every test prediction</td></tr>
+<tr><td>&ndash;</td><td>Naive Bayes wins with little data (Ng and Jordan)</td><td>Not reproduced</td><td>Logistic regression leads from 50 reviews upwards, even when Naive Bayes is tuned on the test set</td></tr>
+</tbody>
+</table>
+
+<p>On this problem a well-regularised linear model on TF-IDF features is hard to beat. Logistic regression, ridge regression and the SVM finish within a point of one another, and of the three only logistic regression also gives probabilities that can be taken at face value.</p>
+
+<h2 id="s13">13. Taking it further</h2>
+
+<p>Each of these changes a single part of the notebook. Predict the outcome before running it.</p>
+
+<ol>
+<li><strong>Negation.</strong> Add word pairs to the vocabulary (<code>ngram_range=(1, 2)</code> in <code>CountVectorizer</code>) so that &ldquo;not great&rdquo; becomes a feature of its own. Which models gain most, and does the SVM's share of support vectors change?</li>
+<li><strong>The reviewers' own scores.</strong> Remove digits from the vocabulary and refit logistic regression. How much accuracy did the 7s and 8s carry, and which words take their place at the top of the list?</li>
+<li><strong>Fixing Naive Bayes's probabilities.</strong> Wrap <code>MultinomialNB</code> in <code>CalibratedClassifierCV</code> and redraw the calibration curve. Compare ROC-AUC and accuracy before and after: which of the two can a monotone recalibration change, and why?</li>
+<li><strong>Fewer dimensions for $k$-NN.</strong> Project the TF-IDF vectors onto 100 to 300 dimensions with <code>TruncatedSVD</code> before the neighbour search. Do neighbours become nearer, and does accuracy improve?</li>
+<li><strong>A blanket markup rule.</strong> Replace the targeted markup function of the cleaning section with one that deletes everything between angle brackets, and run the notebook. Do its assertions catch the change? Write one that would.</li>
+</ol>
+
+<h2 id="s14">14. References</h2>
+
+<ul>
+<li>Maas, A. L., Daly, R. E., Pham, P. T., Huang, D., Ng, A. Y. and Potts, C. (2011). Learning word vectors for sentiment analysis. <em>Proceedings of the 49th Annual Meeting of the Association for Computational Linguistics</em>, 142&ndash;150.</li>
+<li>Ng, A. Y. and Jordan, M. I. (2002). On discriminative vs. generative classifiers: a comparison of logistic regression and naive Bayes. <em>Advances in Neural Information Processing Systems 14</em>, 841&ndash;848.</li>
+</ul>
+
+</main>
+</div>
+</body>
+</html>
