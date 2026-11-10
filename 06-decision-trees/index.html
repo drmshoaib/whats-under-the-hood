@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="What's Under the Hood? #06: Recursive partitioning, entropy, Gini, information gain, variance reduction, pruning, and instability.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="#06 Decision Trees · What&#x27;s Under the Hood?">
+<meta property="og:description" content="Recursive partitioning, entropy, Gini, information gain, variance reduction, pruning, and instability.">
+<meta property="og:url" content="https://drmshoaib.github.io/whats-under-the-hood/06-decision-trees/">
+<meta property="og:image" content="https://drmshoaib.github.io/whats-under-the-hood/06-decision-trees/cover-06-decision-trees.png">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="Dr. Muhammad Shoaib">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>#06 Decision Trees · What's Under the Hood?</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1a1a1a;
+    --muted: #555;
+    --accent: #1f4e79;
+    --accent-light: #2e6da4;
+    --border: #d8dee4;
+    --code-bg: #f5f7f9;
+    --table-stripe: #f6f8fa;
+    --box-bg: #f0f6ff;
+    --box-border: #b8d4f0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171a;
+      --fg: #e6e6e6;
+      --muted: #a8b0b8;
+      --accent: #7fb8e6;
+      --accent-light: #9cc9ee;
+      --border: #333a42;
+      --code-bg: #1d2226;
+      --table-stripe: #1b1f23;
+      --box-bg: #16232e;
+      --box-border: #2a4a63;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: Georgia, "Times New Roman", serif;
+    line-height: 1.65;
+    margin: 0;
+    padding: 0;
+    font-size: 18px;
+  }
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 48px 28px 120px;
+  }
+  header.title {
+    border-bottom: 3px solid var(--accent);
+    padding-bottom: 20px;
+    margin-bottom: 40px;
+  }
+  header.title h1 {
+    font-size: 2.2rem;
+    margin: 0 0 6px;
+    color: var(--accent);
+    line-height: 1.2;
+  }
+  header.title .subtitle {
+    color: var(--muted);
+    font-style: italic;
+    font-size: 1.05rem;
+  }
+  h2 {
+    color: var(--accent);
+    font-size: 1.6rem;
+    margin-top: 2.4em;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    color: var(--accent-light);
+    font-size: 1.25rem;
+    margin-top: 1.8em;
+  }
+  h4 {
+    font-size: 1.08rem;
+    margin-top: 1.4em;
+    color: var(--fg);
+  }
+  p { margin: 0.9em 0; }
+  a { color: var(--accent-light); }
+  strong { color: var(--fg); }
+  code {
+    font-family: "SF Mono", "Consolas", "Menlo", monospace;
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.85em;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    line-height: 1.5;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.82rem;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1.4em 0;
+    font-size: 0.92rem;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    display: block;
+    overflow-x: auto;
+    white-space: normal;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 9px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  tbody tr:nth-child(even) { background: var(--table-stripe); }
+  blockquote {
+    border-left: 4px solid var(--accent-light);
+    margin: 1.2em 0;
+    padding: 4px 18px;
+    color: var(--muted);
+    background: var(--box-bg);
+    border-radius: 0 6px 6px 0;
+  }
+  ul, ol { padding-left: 1.6em; }
+  li { margin: 0.4em 0; }
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2.5em 0;
+  }
+  .box {
+    background: var(--box-bg);
+    border: 1px solid var(--box-border);
+    border-radius: 8px;
+    padding: 4px 20px;
+    margin: 1.4em 0;
+  }
+  .toc {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 26px;
+    margin-bottom: 40px;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 0.9rem;
+  }
+  .toc h2 {
+    border: none;
+    margin: 0 0 10px;
+    font-size: 1.15rem;
+    padding: 0;
+  }
+  .toc ol { columns: 2; column-gap: 36px; margin: 0; }
+  .toc a { text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  mjx-container { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+  figure { margin: 1.8em 0; }
+  .fig-wrap {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 18px 10px;
+  }
+  figure svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+  figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 10px;
+    font-style: italic;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    text-align: center;
+  }
+</style>
+<style id="layout-override">
+  .wrap { display:flex; max-width:none; margin:0; padding:0; align-items:flex-start; }
+  .sidebar { position:sticky; top:0; align-self:flex-start; width:290px; min-width:290px;
+    height:100vh; overflow-y:auto; padding:24px 20px; border-right:1px solid var(--border);
+    background:var(--code-bg); font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .content { flex:1; min-width:0; padding:44px 56px 120px; }
+  .sb-index { display:block; background:var(--accent); color:#fff; text-decoration:none;
+    font-weight:600; font-size:0.9rem; text-align:center; padding:10px 14px; border-radius:8px;
+    margin-bottom:18px; }
+  .sb-index:hover { opacity:0.9; }
+  .sidebar .toc { position:static; margin:0 0 18px; padding:0; background:none;
+    border:none; border-radius:0; }
+  .sidebar .toc h2 { font-size:0.9rem; margin:0 0 8px; border:none; padding:0; }
+  .sidebar .toc ol { columns:1; font-size:0.8rem; padding-left:1.3em; line-height:1.5; }
+  .sidebar .toc a { color:var(--fg); }
+  .sidebar .toc a:hover { color:var(--accent); }
+  .sb-nav { display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--border);
+    padding-top:16px; margin-top:4px; }
+  .sb-nav a { font-size:0.82rem; text-decoration:none; color:var(--accent); font-weight:600; }
+  .sb-nav .lbl { display:block; font-size:0.68rem; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--muted); font-weight:400; }
+  @media (max-width: 820px) {
+    .wrap { flex-direction:column; }
+    .sidebar { position:static; width:auto; min-width:0; height:auto; overflow:visible;
+      border-right:none; border-bottom:1px solid var(--border); }
+    .sidebar .toc ol { columns:2; }
+    .content { padding:28px 20px 80px; }
+  }
+  header.title h1 { overflow-wrap:break-word; }
+  @media (max-width: 820px){ header.title h1 { font-size:1.7rem; } }
+  /* mobile-overflow fix */
+  mjx-container[display="true"] { min-width:0 !important; overflow-x:auto; overflow-y:hidden; max-width:100%; }
+  @media (max-width: 820px){
+    .wrap { align-items:stretch; }
+    .sidebar, .content { width:100%; max-width:100%; min-width:0; }
+    pre, table, figure, .box, blockquote { max-width:100%; }
+    /* long inline formulas: swipeable instead of widening the page; no scrollbar chrome */
+    mjx-container:not([display="true"]) { display:inline-block; max-width:100%; overflow-x:auto;
+      overflow-y:hidden; vertical-align:middle; scrollbar-width:none; }
+    mjx-container:not([display="true"])::-webkit-scrollbar { display:none; }
+  }
+
+  /* --- public site theme: always light, matching the landing page palette --- */
+  html:root { color-scheme: light;
+    --bg:#ffffff; --fg:#0d1b2a; --muted:#52606d; --accent:#0a5f9e; --accent-light:#0b8fd8;
+    --border:#d9e2ec; --code-bg:#f7fafc; --table-stripe:#f7fafc; --box-bg:#eef6fc; --box-border:#c6dcec; }
+  /* --- series branding (release build) --- */
+  .sb-series { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--fg);
+    font-weight:700; font-size:0.95rem; margin-bottom:14px; }
+  .sb-series img { width:44px; height:44px; border-radius:8px; }
+  .sb-soon { display:block; font-size:0.82rem; color:var(--muted); }
+  .sb-soon .lbl { display:block; font-size:0.68rem; text-transform:uppercase; letter-spacing:.06em; }
+  header.title .eyebrow { margin:0 0 8px; color:var(--accent-light); font-weight:700; letter-spacing:.08em;
+    text-transform:uppercase; font-size:0.8rem; font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; }
+  header.title .meta { margin-top:10px; font-size:0.9rem; color:var(--muted);
+    font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .plain-ref { text-decoration:underline dotted; text-underline-offset:3px; }
+</style>
+<script data-goatcounter="https://whatsunderthehood.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<div class="wrap">
+<aside class="sidebar">
+<a class="sb-series" href="../"><img src="../assets/series-logo.svg" alt=""><span>What's Under the Hood?</span></a>
+<a class="sb-index" href="../">&larr; Series index</a>
+<nav class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#s1">Motivation and Problem Setting</a></li>
+    <li><a href="#s2">Core Intuition</a></li>
+    <li><a href="#s3">Mathematical Formulation</a></li>
+    <li><a href="#s4">Derivation</a></li>
+    <li><a href="#s5">Algorithm</a></li>
+    <li><a href="#s6">Worked Numerical Example</a></li>
+    <li><a href="#s7">Geometry and Visual Interpretation</a></li>
+    <li><a href="#s8">Statistical Interpretation</a></li>
+    <li><a href="#s9">Training and Optimisation</a></li>
+    <li><a href="#s10">Hyperparameters</a></li>
+    <li><a href="#s11">Bias–Variance Behaviour</a></li>
+    <li><a href="#s12">Computational Complexity</a></li>
+    <li><a href="#s13">Data Preparation</a></li>
+    <li><a href="#s14">Evaluation</a></li>
+    <li><a href="#s15">Validation Strategy</a></li>
+    <li><a href="#s16">Diagnostics</a></li>
+    <li><a href="#s17">Strengths</a></li>
+    <li><a href="#s18">Weaknesses and Failure Modes</a></li>
+    <li><a href="#s19">Comparison With Related Algorithms</a></li>
+    <li><a href="#s20">When I Should Use It</a></li>
+    <li><a href="#s21">Python Implementation From Scratch</a></li>
+    <li><a href="#s22">Production Python Implementation</a></li>
+    <li><a href="#s23">Library Parameters Mapped to Mathematics</a></li>
+    <li><a href="#s24">Common Interview Questions</a></li>
+    <li><a href="#s25">Common Misconceptions</a></li>
+    <li><a href="#s26">Exercises</a></li>
+    <li style="list-style:none"><a href="#s26s">Solutions</a></li>
+    <li value="27"><a href="#s27">Summary Cheat Sheet</a></li>
+  </ol>
+</nav>
+<div class="sb-nav"><a href="../p1-part-i-project/"><span class="lbl">&larr; Previous</span>Part I project: five models, 50,000 film reviews</a><span class="sb-soon"><span class="lbl">Next &rarr;</span>Random Forest &middot; coming next week</span></div>
+</aside>
+<main class="content">
+<header class="title">
+  <p class="eyebrow">What's Under the Hood? &middot; #06 &middot; Week 7</p>
+  <h1>Lecture 6: Decision Trees</h1>
+  <div class="subtitle">Part II: Trees and Ensemble Learning</div>
+  <div class="meta">Dr. Muhammad Shoaib &middot; Applied Mathematics &amp; Data Science &middot; <a href="https://www.linkedin.com/newsletters/7510688077275648000/">LinkedIn newsletter</a> &middot; every lecture follows the same 27 sections &mdash; use the sidebar to navigate.</div>
+</header>
+
+<p>Every model in Part I imposed a global functional form — a line, a sigmoid, a hyperplane — and fitted its parameters. The decision tree throws that away. It builds a prediction by asking a sequence of simple yes/no questions about the features — "Is age &gt; 30? Is income &gt; £40k?" — carving the feature space into rectangular regions and assigning each region a constant prediction. This is how humans often reason (a flowchart, a medical triage protocol), which makes trees uniquely <em>interpretable</em>. On their own, single trees are rarely the best predictor — they are unstable and prone to overfitting. But they are the fundamental building block of the most powerful tabular-data methods in existence: Random Forests and gradient-boosted ensembles (XGBoost, LightGBM, CatBoost), which occupy the rest of Part II. To understand those, you must first understand deeply how one tree is grown, why it overfits, and how impurity and information gain drive every split. That is this lecture.</p>
+
+<hr>
+
+<h2 id="s1">1. Motivation and Problem Setting</h2>
+
+<p><strong>The problem.</strong> Given $\{(x_i,y_i)\}_{i=1}^n$, learn a function $f(x)$ that predicts $y$ (a class for classification, a real number for regression) by recursively splitting the data on feature thresholds. The result is a binary tree: internal nodes test a feature against a threshold, branches route the point left or right, and leaves hold predictions.</p>
+
+<p><strong>Why it was developed.</strong> Trees answer a need that parametric models cannot: a model that (a) handles nonlinearities and feature interactions automatically, (b) mixes numeric and categorical features without preprocessing, (c) is invariant to feature scaling and monotone transformations, and (d) can be read and explained by a non-specialist. The two classic algorithms are <strong>ID3/C4.5</strong> (Quinlan, using entropy/information gain, for classification) and <strong>CART</strong> (Breiman et al., 1984, using Gini/variance reduction, for both classification and regression — this is what scikit-learn implements).</p>
+
+<p><strong>Where it made its name: medicine.</strong> The CART monograph (Breiman, Friedman, Olshen and Stone, 1984) opens with a clinical problem. At the University of California, San Diego Medical Center, 19 variables were measured on each heart-attack patient during the first 24 hours after admission, and the aim was to identify the patients who would not survive 30 days. The tree built from the records of 215 patients asks at most three yes/no questions: minimum systolic blood pressure, age, and whether sinus tachycardia is present. The authors report that the standard statistical methods they tried gave rules that were "considerably more intricate, but less accurate". A rule short enough to apply from memory, and to check by hand, is the subject of the second worked example (§6.2).</p>
+
+<p><strong>Where it sits.</strong> A decision tree is <strong>supervised</strong>, <strong>non-parametric</strong> (its structure grows with the data), <strong>hierarchical</strong>, and used for both classification and regression. It is the atomic unit of <strong>ensemble learning</strong>: bagging many trees gives Random Forests (<span class="plain-ref" title="Lecture 7 is released in Week 8">coming in Week 8</span>); boosting many shallow trees gives gradient boosting (<span class="plain-ref" title="Lecture 8 is released in Week 9">coming in Week 9</span>) and its industrial descendants (Lectures <span class="plain-ref" title="Lecture 9 is released in Week 10">9</span>–<span class="plain-ref" title="Lecture 11 is released in Week 12">11</span>). Understanding the single tree's strengths (interpretability, no scaling) and its fatal flaw (variance/instability) is exactly what motivates those ensembles.</p>
+
+<p><strong>Assumptions.</strong> Remarkably few — this is part of the appeal.</p>
+<ol>
+  <li><strong>Axis-aligned rectangular structure suffices:</strong> the target can be approximated by piecewise-constant regions with boundaries perpendicular to the feature axes.</li>
+  <li><strong>Greedy local splits are adequate:</strong> choosing the best split at each node (rather than globally optimising the whole tree) yields a good tree — a practical necessity, since optimal tree construction is NP-hard.</li>
+  <li><strong>No distributional assumptions</strong> — no linearity, no normality, no independence.</li>
+</ol>
+
+<p><strong>When reasonable / unreasonable.</strong> Trees are reasonable for tabular data with interactions and mixed types, and when interpretability matters. They are unreasonable (as single trees) when the true boundary is smooth/diagonal (they approximate it with a jagged staircase), when you need stable predictions or smooth extrapolation, or when the signal is subtle and a single tree overfits noise — cases where ensembles or linear models do better.</p>
+
+<h2 id="s2">2. Core Intuition</h2>
+
+<p>Think of the game "twenty questions." Each question should be the one that best splits the remaining possibilities into purer groups. A decision tree plays this game with the data: at each node it searches every feature and every possible threshold, and picks the split that makes the two resulting groups as <em>pure</em> as possible — as close as possible to containing only one class (classification) or having low variance in the target (regression). It then repeats recursively on each group until the groups are pure enough or too small to split further.</p>
+
+<p><strong>Why purity is the right objective.</strong> A perfectly pure leaf (all one class) makes a confident, correct prediction. So a good split is one that reduces <em>impurity</em> — the mixed-ness of the labels — as much as possible. The quantity "impurity before the split minus the weighted impurity after" is the <strong>information gain</strong>; the tree greedily maximises it at every node. This is the entire mechanism: recursively choose the split that buys the most purity.</p>
+
+<p><strong>Geometric intuition.</strong> Each split is a hyperplane <em>perpendicular to one axis</em> (e.g. $x_2=5$), slicing the current region into two rectangles. After many splits the feature space is tiled with axis-aligned boxes, each a leaf with a constant prediction. The decision surface is therefore a step function — flat within boxes, jumping at box edges.</p>
+
+<p><strong>Why single trees overfit.</strong> If you keep splitting, you can eventually isolate every training point in its own leaf — zero training error, but a model that has memorised noise. The tree's flexibility is unbounded, so without a stopping rule or pruning it will overfit. Equally, a tiny change in the data can change an early split and cascade into a completely different tree — trees are <em>high-variance, unstable</em> learners. Both facts directly motivate the ensembles of later lectures.</p>
+
+<p><em>Tiny numerical seed.</em> Ten emails, 6 spam / 4 ham. Splitting on "contains 'free'" yields a left group (5 spam, 0 ham — pure!) and a right group (1 spam, 4 ham — mostly ham). That single question dramatically reduced impurity; we quantify it with Gini and entropy in §6.</p>
+
+<h2 id="s3">3. Mathematical Formulation</h2>
+
+<p><strong>Notation.</strong> A node $m$ contains a subset of the data $Q_m$ with $N_m$ samples. A candidate split is a pair $(j,t)$ — feature index $j$ and threshold $t$ — that partitions $Q_m$ into a left child $Q_m^L=\{x\in Q_m: x_j\le t\}$ and right child $Q_m^R=\{x\in Q_m: x_j>t\}$, of sizes $N_m^L,N_m^R$.</p>
+
+<p><strong>Impurity measures (classification).</strong> Let $p_{mk}$ be the proportion of class $k$ among the $N_m$ samples at node $m$: $p_{mk}=\frac{1}{N_m}\sum_{i\in Q_m}\mathbb{1}[y_i=k]$.</p>
+
+<p><em>Entropy</em> (from information theory — the average bits needed to encode the class):</p>
+$$ H(Q_m)=-\sum_{k=1}^{K}p_{mk}\log_2 p_{mk}. $$
+
+<p><em>Gini impurity</em> (the probability of misclassifying a randomly labelled sample drawn by the node's class distribution):</p>
+$$ G(Q_m)=\sum_{k=1}^{K}p_{mk}(1-p_{mk})=1-\sum_{k=1}^{K}p_{mk}^2. $$
+
+<p>Both are maximised when classes are evenly mixed and zero when the node is pure. For two classes with proportion $p$: entropy $=-p\log_2 p-(1-p)\log_2(1-p)$ (max $1$ bit at $p=0.5$); Gini $=2p(1-p)$ (max $0.5$ at $p=0.5$).</p>
+
+<p><strong>Information gain (the split criterion).</strong> The reduction in impurity from a split, using an impurity measure $I$ (entropy or Gini):</p>
+<div class="box">
+$$ \text{Gain}(j,t)=I(Q_m)-\left(\frac{N_m^L}{N_m}\,I(Q_m^L)+\frac{N_m^R}{N_m}\,I(Q_m^R)\right). $$
+</div>
+<p>The subtracted term is the <em>weighted average</em> impurity of the children (weighted by how many samples fall in each). The tree chooses the split maximising this gain — equivalently, minimising the weighted child impurity.</p>
+
+<p><strong>Regression trees — variance reduction.</strong> For a continuous target, impurity is the mean squared deviation within a node (its variance). Let $\bar y_m=\frac1{N_m}\sum_{i\in Q_m}y_i$ be the node mean; the node's impurity is</p>
+$$ I(Q_m)=\frac{1}{N_m}\sum_{i\in Q_m}(y_i-\bar y_m)^2. $$
+<p>The split minimises the weighted child variance — i.e. maximises variance reduction, the regression analogue of information gain. Each leaf predicts the mean $\bar y_m$ of its samples.</p>
+
+<p><strong>The prediction.</strong> Route $x$ down the tree by its split tests to a leaf $m$; predict the majority class $\arg\max_k p_{mk}$ (classification, with $p_{mk}$ as class probabilities) or the mean $\bar y_m$ (regression).</p>
+
+<h2 id="s4">4. Derivation</h2>
+
+<h3>4.1 Entropy from information theory</h3>
+<p>Entropy measures uncertainty. If an outcome has probability $p$, the "surprise" (information content) of observing it is $-\log_2 p$ bits — rare events are more informative. Entropy is the <em>expected</em> surprise: $H=-\sum_k p_k\log_2 p_k$. For a pure node one class has $p=1$ (surprise $0$) and the rest $p=0$, so $H=0$: no uncertainty. For a 50/50 two-class node, $H=-\tfrac12\log_2\tfrac12-\tfrac12\log_2\tfrac12=1$ bit: maximal uncertainty. Information gain is literally the expected reduction in bits of uncertainty about the label achieved by learning the answer to the split question — which is why the framework is called "information gain."</p>
+
+<h3>4.2 Gini as expected misclassification</h3>
+<p>Suppose we label a random sample from node $m$ by drawing a class from the node's own distribution $p_{mk}$. The probability that this random label is <em>wrong</em> for a random sample is $\sum_k p_{mk}(1-p_{mk})$ — pick class $k$ (prob $p_{mk}$) and the true class differs (prob $1-p_{mk}$). That is exactly the Gini impurity. So Gini = expected misclassification rate under random labelling, and minimising it pushes nodes toward single-class purity. Gini and entropy almost always select the same splits; Gini avoids the logarithm and is scikit-learn's default (cheaper).</p>
+
+<h3>4.3 Why regression uses variance (squared error and the mean)</h3>
+<p>For a leaf that must predict a single constant $c$ for all its samples, the value minimising squared error is the mean:</p>
+$$ \frac{\partial}{\partial c}\sum_{i\in Q_m}(y_i-c)^2=-2\sum_{i\in Q_m}(y_i-c)=0\ \Rightarrow\ c=\bar y_m. $$
+<p>With the optimal constant being the mean, the residual error of the leaf is exactly its sample variance times $N_m$. Therefore minimising post-split squared error is minimising the weighted child variances — variance reduction is the natural regression impurity, and the mean is the natural leaf value. (Using absolute error instead gives the median as the leaf value.)</p>
+
+<h3>4.4 Greedy recursion and its justification</h3>
+<p>Finding the globally optimal tree (minimum error for a given size) is NP-hard — the number of possible trees is astronomical. So CART is <em>greedy</em>: at each node it picks the single split with maximum immediate gain, never reconsidering. This is a heuristic, not an optimum, and it can be short-sighted (a split that looks poor now might enable great splits later — greedy misses this). But greedy tree growth is fast ($O(np\log n)$, §12) and works well in practice, especially inside ensembles where each tree need not be individually optimal. The gap between greedy and optimal is one reason single trees are imperfect — and one reason ensembles help.</p>
+
+<h3>4.5 Why unrestricted growth overfits (and pruning as the cure)</h3>
+<p>A fully grown tree keeps splitting until every leaf is pure (or a stopping rule fires). With enough depth it can place each training point in its own leaf: zero training error, but the leaves capture noise, not signal. The remedy is <strong>cost-complexity (weakest-link) pruning</strong>: grow a large tree $T_0$, then define a penalised cost</p>
+$$ R_\alpha(T)=R(T)+\alpha\,|T|, $$
+<p>where $R(T)$ is the tree's training error (or total impurity), $|T|$ is the number of leaves, and $\alpha\ge0$ penalises complexity. For each $\alpha$ there is a unique smallest subtree minimising $R_\alpha$; increasing $\alpha$ collapses the tree from the "weakest links" (subtrees giving the least error reduction per leaf) upward. $\alpha$ is chosen by cross-validation. This is the tree analogue of regularisation ($\alpha$ plays the role of $\lambda$): trade training fit for a smaller, lower-variance tree.</p>
+
+<h2 id="s5">5. Algorithm</h2>
+
+<pre><code>GROW(node with data Q, depth d):
+  1. If a stopping rule fires — Q pure, |Q| < min_samples_split,
+     d = max_depth, or no split improves impurity — make Q a LEAF:
+        classification: store class proportions p_mk (predict argmax)
+        regression:     store the mean ȳ_m
+     Return.
+  2. Find the best split (j*, t*):
+        for each feature j:
+          sort Q by x_j
+          for each candidate threshold t (midpoints between sorted values):
+            compute Gain(j, t) = I(Q) − (N_L/N)·I(Q_L) − (N_R/N)·I(Q_R)
+        pick (j*, t*) with maximum gain
+  3. If best gain ≤ min_impurity_decrease: make Q a LEAF (step 1). Return.
+  4. Split Q into Q_L (x_j* ≤ t*) and Q_R (x_j* > t*).
+  5. Recurse: GROW(Q_L, d+1); GROW(Q_R, d+1).
+
+PRUNE (optional): grow full tree, then cost-complexity prune with α chosen by CV.
+
+PREDICT(x): route x through the split tests to a leaf; return its stored prediction.</code></pre>
+
+<p><strong>Inputs:</strong> data, impurity measure, stopping rules (max_depth, min_samples_split/leaf, min_impurity_decrease), pruning $\alpha$. <strong>Initialisation:</strong> root = all data. <strong>Stopping:</strong> purity, size, depth, or no-gain. <strong>Outputs:</strong> the tree structure and per-leaf predictions.</p>
+
+<h2 id="s6">6. Worked Numerical Example</h2>
+
+<h3>6.1 A text example: one split on spam</h3>
+
+<p>Ten emails, target spam(S)/ham(H): 6 spam, 4 ham. Candidate split: does the email contain the word "free"?</p>
+
+<table>
+<thead><tr><th>Group</th><th>Count</th><th>Spam</th><th>Ham</th></tr></thead>
+<tbody>
+<tr><td>Root (all)</td><td>10</td><td>6</td><td>4</td></tr>
+<tr><td>Left: "free" = yes</td><td>5</td><td>5</td><td>0</td></tr>
+<tr><td>Right: "free" = no</td><td>5</td><td>1</td><td>4</td></tr>
+</tbody>
+</table>
+
+<p><strong>Step 1 — root impurity.</strong> Proportions $p_S=0.6, p_H=0.4$.</p>
+<p><em>Gini:</em> $G_{\text{root}}=1-(0.6^2+0.4^2)=1-(0.36+0.16)=1-0.52=0.48.$</p>
+<p><em>Entropy:</em> $H_{\text{root}}=-0.6\log_2 0.6-0.4\log_2 0.4$ $=-0.6(-0.737)-0.4(-1.322)$ $=0.442+0.529=0.971$ bits.</p>
+
+<p><strong>Step 2 — child impurities.</strong></p>
+<p><em>Left</em> (5S, 0H): pure → $G_L=1-(1^2+0^2)=0$; $H_L=0$.</p>
+<p><em>Right</em> (1S, 4H): $p_S=0.2, p_H=0.8$. $G_R=1-(0.2^2+0.8^2)=1-(0.04+0.64)=0.32$; $H_R=-0.2\log_2 0.2-0.8\log_2 0.8$ $=-0.2(-2.322)-0.8(-0.322)$ $=0.464+0.258=0.722.$</p>
+
+<p><strong>Step 3 — weighted child impurity</strong> (each child has weight $5/10=0.5$).</p>
+<p><em>Gini:</em> $0.5(0)+0.5(0.32)=0.16.$</p>
+<p><em>Entropy:</em> $0.5(0)+0.5(0.722)=0.361.$</p>
+
+<p><strong>Step 4 — information gain.</strong></p>
+<p><em>Gini gain:</em> $0.48-0.16=0.32.$</p>
+<p><em>Entropy gain (information gain):</em> $0.971-0.361=0.610$ bits.</p>
+
+<p>Both measures agree the "free" split is excellent — it produces a completely pure left leaf and a strongly ham-dominated right node. In a full build the tree would then try to split the right node further (on another word) to purify the remaining 1S/4H. This one calculation is the operation performed at <em>every</em> node, over <em>every</em> feature and threshold — the tree simply picks the split with the largest gain.</p>
+
+<figure>
+<div class="fig-wrap">
+<svg viewBox="0 0 460 300" role="img" aria-label="A decision tree splitting emails on the word free into a pure spam leaf and a ham-dominated node">
+  <!-- root -->
+  <rect x="160" y="20" width="140" height="52" rx="8" fill="var(--box-bg)" stroke="var(--box-border)" stroke-width="1.5"/>
+  <text x="230" y="40" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">contains "free"?</text>
+  <text x="230" y="58" text-anchor="middle" font-family="sans-serif" font-size="11" fill="var(--muted)">6 S / 4 H&#160;&#160;Gini 0.48</text>
+  <!-- edges -->
+  <line x1="200" y1="72" x2="120" y2="120" stroke="var(--muted)" stroke-width="1.5"/>
+  <line x1="260" y1="72" x2="340" y2="120" stroke="var(--muted)" stroke-width="1.5"/>
+  <text x="150" y="100" font-family="sans-serif" font-size="11" fill="var(--muted)">yes</text>
+  <text x="305" y="100" font-family="sans-serif" font-size="11" fill="var(--muted)">no</text>
+  <!-- left leaf (pure) -->
+  <rect x="45" y="120" width="150" height="56" rx="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+  <text x="120" y="142" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="#fff">LEAF &#8594; SPAM</text>
+  <text x="120" y="160" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#fff">5 S / 0 H&#160;&#160;Gini 0</text>
+  <!-- right node (impure) -->
+  <rect x="265" y="120" width="150" height="56" rx="8" fill="var(--box-bg)" stroke="var(--box-border)" stroke-width="1.5"/>
+  <text x="340" y="142" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">split further&#8230;</text>
+  <text x="340" y="160" text-anchor="middle" font-family="sans-serif" font-size="11" fill="var(--muted)">1 S / 4 H&#160;&#160;Gini 0.32</text>
+  <!-- gain annotation -->
+  <rect x="150" y="215" width="160" height="46" rx="8" fill="none" stroke="var(--accent-light)" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text x="230" y="234" text-anchor="middle" font-family="sans-serif" font-size="11" fill="var(--fg)">Gini gain = 0.48 &#8722; 0.16</text>
+  <text x="230" y="251" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--accent)">= 0.32</text>
+</svg>
+</div>
+<figcaption>One split of the worked example. The "free" question drops weighted impurity from 0.48 to 0.16 (gain 0.32), producing a pure spam leaf and a ham-dominated node to be split further. Every node in a tree is chosen by maximising this gain over all features and thresholds.</figcaption>
+</figure>
+
+<h3>6.2 A medical example: sorting heart-attack patients by risk</h3>
+
+<p>Figure 6.2 is the tree from Chapter 1 of Breiman et al. (1984). A patient is classed as high risk ($G$, will not survive 30 days) or not high risk ($F$) from the answers to at most three questions about the first 24 hours after admission.</p>
+
+<figure>
+<div class="fig-wrap">
+<svg viewBox="0 0 520 330" role="img" aria-label="The CART heart-attack tree: minimum systolic blood pressure above 91; if no, high risk. If yes, age above 62.5; if no, not high risk. If yes, sinus tachycardia present; if yes, high risk, if no, not high risk">
+  <!-- question nodes -->
+  <rect x="250" y="16" width="250" height="46" rx="8" fill="var(--box-bg)" stroke="var(--box-border)" stroke-width="1.5"/>
+  <text x="375" y="36" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">Minimum systolic blood pressure</text>
+  <text x="375" y="52" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">over the first 24 h &gt; 91?</text>
+  <rect x="130" y="118" width="170" height="40" rx="8" fill="var(--box-bg)" stroke="var(--box-border)" stroke-width="1.5"/>
+  <text x="215" y="143" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">Age &gt; 62.5?</text>
+  <rect x="20" y="214" width="190" height="40" rx="8" fill="var(--box-bg)" stroke="var(--box-border)" stroke-width="1.5"/>
+  <text x="115" y="239" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">Sinus tachycardia present?</text>
+  <!-- edges -->
+  <line x1="330" y1="62" x2="235" y2="118" stroke="var(--muted)" stroke-width="1.5"/>
+  <line x1="420" y1="62" x2="440" y2="118" stroke="var(--muted)" stroke-width="1.5"/>
+  <text x="258" y="84" font-family="sans-serif" font-size="11" fill="var(--muted)">yes</text>
+  <text x="443" y="86" font-family="sans-serif" font-size="11" fill="var(--muted)">no</text>
+  <line x1="190" y1="158" x2="130" y2="214" stroke="var(--muted)" stroke-width="1.5"/>
+  <line x1="245" y1="158" x2="290" y2="214" stroke="var(--muted)" stroke-width="1.5"/>
+  <text x="128" y="184" font-family="sans-serif" font-size="11" fill="var(--muted)">yes</text>
+  <text x="283" y="184" font-family="sans-serif" font-size="11" fill="var(--muted)">no</text>
+  <line x1="85" y1="254" x2="60" y2="282" stroke="var(--muted)" stroke-width="1.5"/>
+  <line x1="145" y1="254" x2="170" y2="282" stroke="var(--muted)" stroke-width="1.5"/>
+  <text x="40" y="268" font-family="sans-serif" font-size="11" fill="var(--muted)">yes</text>
+  <text x="166" y="266" font-family="sans-serif" font-size="11" fill="var(--muted)">no</text>
+  <!-- leaves -->
+  <rect x="385" y="118" width="110" height="40" rx="8" fill="var(--accent)"/>
+  <text x="440" y="143" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="#fff">G: high risk</text>
+  <rect x="235" y="214" width="110" height="40" rx="8" fill="var(--box-bg)" stroke="var(--accent)" stroke-width="1.5"/>
+  <text x="290" y="239" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">F: not high risk</text>
+  <rect x="5" y="282" width="110" height="40" rx="8" fill="var(--accent)"/>
+  <text x="60" y="307" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="#fff">G: high risk</text>
+  <rect x="125" y="282" width="110" height="40" rx="8" fill="var(--box-bg)" stroke="var(--accent)" stroke-width="1.5"/>
+  <text x="180" y="307" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">F: not high risk</text>
+</svg>
+</div>
+<figcaption>Figure 6.2. The heart-attack tree of Breiman et al. (1984, Figure 1.1), built from 19 measurements on 215 patients at the UC San Diego Medical Center. Filled leaves: high risk ($G$); outlined leaves: not high risk ($F$).</figcaption>
+</figure>
+
+<p>Read as a partition of the measurement space (§7), the tree divides the patients into four regions, two labelled $G$ and two labelled $F$. Every patient whose blood pressure fell to 91 or below is high risk, whatever else is known. Above 91, only age and one ECG finding matter, so once age is recorded at most two measurements are needed. The tree also uses only 3 of the 19 variables, which is a form of variable selection carried out by the splitting itself.</p>
+
+<p><strong>How the root question is chosen.</strong> The study's patient-level records are not reproduced in the book, so the calculation below uses an <em>illustrative</em> sample of 20 patients, invented for this example: 6 high risk ($G$) and 14 not ($F$). It is constructed so that the greedy algorithm of §5 rebuilds the published tree, and it shows the computation the algorithm performs at each node. Root impurity: $G_{\text{root}}=1-(0.3^2+0.7^2)=0.42$. Two candidate root questions:</p>
+
+<table>
+<thead><tr><th>Candidate split</th><th>Left child (G, F)</th><th>Right child (G, F)</th><th>Weighted child Gini</th><th>Gini gain</th></tr></thead>
+<tbody>
+<tr><td>Blood pressure $\le 91$ vs $&gt;91$</td><td>(4, 0): Gini $0$</td><td>(2, 14): Gini $0.219$</td><td>$\tfrac{4}{20}(0)+\tfrac{16}{20}(0.219)=0.175$</td><td>$\mathbf{0.245}$</td></tr>
+<tr><td>Age $&gt;62.5$ vs $\le 62.5$</td><td>(5, 4): Gini $0.494$</td><td>(1, 10): Gini $0.165$</td><td>$\tfrac{9}{20}(0.494)+\tfrac{11}{20}(0.165)=0.313$</td><td>$0.107$</td></tr>
+</tbody>
+</table>
+
+<p>For the blood-pressure split the right child has $p_G=2/16=0.125$, so its Gini is $1-(0.125^2+0.875^2)=0.219$. For the age split the left child has Gini $1-\big((5/9)^2+(4/9)^2\big)=40/81=0.494$ and the right $1-\big((1/11)^2+(10/11)^2\big)=20/121=0.165$. Blood pressure gives more than twice the gain, because it isolates a pure group of four high-risk patients, so it becomes the root.</p>
+
+<p><strong>The next two splits.</strong> The algorithm recurses on the 16 patients with blood pressure above 91, $(2G,14F)$, Gini $0.219$. Splitting on age sends $(2G,4F)$ to the older branch and $(0G,10F)$ to the younger: weighted Gini $\tfrac{6}{16}\cdot\tfrac{4}{9}=0.167$, gain $0.052$. The younger branch is pure and becomes an $F$ leaf. The older branch, Gini $4/9=0.444$, splits on sinus tachycardia into $(2G,1F)$ present and $(0G,3F)$ absent: weighted Gini $\tfrac{3}{6}\cdot\tfrac{4}{9}=0.222$, gain $0.222$. Labelling each leaf by its majority gives Figure 6.2, which misclassifies one of the 20 training patients (the $F$ in the tachycardia leaf).</p>
+
+<p><strong>What changes in a clinical setting.</strong> Majority voting treats a missed high-risk patient and a false alarm as equally bad. In triage they are not, and CART allows unequal misclassification costs: each leaf is labelled with the class of lower expected cost, and the costs also enter the choice of splits. In scikit-learn the nearest equivalent is <code>class_weight</code>. Exercise 2.6 works through the effect on a leaf label.</p>
+
+<h2 id="s7">7. Geometry and Visual Interpretation</h2>
+
+<p><strong>Recursive rectangular partitioning.</strong> Each split is an axis-perpendicular cut, so a decision tree tiles the feature space into <em>axis-aligned rectangles</em> (hyper-rectangles in higher dimensions). The first split cuts the whole space in two; each subsequent split subdivides one rectangle. The final partition is a patchwork of boxes, each a leaf with a constant prediction. There is a one-to-one correspondence between the <em>tree</em> (a flowchart) and the <em>partition</em> (a tiling) — two views of the same model.</p>
+
+<figure>
+<div class="fig-wrap">
+<svg viewBox="0 0 640 280" role="img" aria-label="A decision tree and its equivalent axis-aligned partition of the 2D feature space">
+  <!-- LEFT: the tree -->
+  <text x="150" y="18" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">The tree (flowchart)</text>
+  <rect x="105" y="30" width="90" height="34" rx="6" fill="var(--box-bg)" stroke="var(--box-border)"/>
+  <text x="150" y="51" text-anchor="middle" font-family="sans-serif" font-size="11" fill="var(--fg)">x&#8321; &#8804; 5 ?</text>
+  <line x1="125" y1="64" x2="70" y2="95" stroke="var(--muted)"/>
+  <line x1="175" y1="64" x2="230" y2="95" stroke="var(--muted)"/>
+  <text x="88" y="84" font-family="sans-serif" font-size="9" fill="var(--muted)">yes</text>
+  <text x="200" y="84" font-family="sans-serif" font-size="9" fill="var(--muted)">no</text>
+  <!-- left child leaf A -->
+  <rect x="30" y="95" width="80" height="32" rx="6" fill="var(--accent)"/>
+  <text x="70" y="115" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#fff">R1</text>
+  <!-- right child: split on x2 -->
+  <rect x="190" y="95" width="90" height="32" rx="6" fill="var(--box-bg)" stroke="var(--box-border)"/>
+  <text x="235" y="115" text-anchor="middle" font-family="sans-serif" font-size="11" fill="var(--fg)">x&#8322; &#8804; 4 ?</text>
+  <line x1="210" y1="127" x2="180" y2="158" stroke="var(--muted)"/>
+  <line x1="260" y1="127" x2="290" y2="158" stroke="var(--muted)"/>
+  <text x="185" y="147" font-family="sans-serif" font-size="9" fill="var(--muted)">yes</text>
+  <text x="272" y="147" font-family="sans-serif" font-size="9" fill="var(--muted)">no</text>
+  <rect x="140" y="158" width="80" height="32" rx="6" fill="var(--accent-light)"/>
+  <text x="180" y="178" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#fff">R2</text>
+  <rect x="255" y="158" width="80" height="32" rx="6" fill="var(--accent)"/>
+  <text x="295" y="178" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#fff">R3</text>
+
+  <!-- RIGHT: the partition -->
+  <text x="490" y="18" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">The partition (tiling)</text>
+  <rect x="380" y="30" width="220" height="220" fill="none" stroke="var(--border)" stroke-width="1.5"/>
+  <!-- x1 <= 5 vertical split at 40% width -->
+  <line x1="468" y1="30" x2="468" y2="250" stroke="var(--fg)" stroke-width="2"/>
+  <!-- right part split on x2 = 4 (horizontal) -->
+  <line x1="468" y1="140" x2="600" y2="140" stroke="var(--fg)" stroke-width="2"/>
+  <!-- region fills -->
+  <rect x="381" y="31" width="86" height="218" fill="var(--accent)" fill-opacity="0.16"/>
+  <rect x="469" y="141" width="130" height="108" fill="var(--accent-light)" fill-opacity="0.16"/>
+  <rect x="469" y="31" width="130" height="108" fill="var(--accent)" fill-opacity="0.16"/>
+  <text x="424" y="145" text-anchor="middle" font-family="sans-serif" font-size="13" fill="var(--fg)">R1</text>
+  <text x="534" y="200" text-anchor="middle" font-family="sans-serif" font-size="13" fill="var(--fg)">R2</text>
+  <text x="534" y="90" text-anchor="middle" font-family="sans-serif" font-size="13" fill="var(--fg)">R3</text>
+  <text x="463" y="266" text-anchor="middle" font-family="sans-serif" font-size="9" fill="var(--muted)">x&#8321;=5</text>
+  <text x="610" y="143" text-anchor="middle" font-family="sans-serif" font-size="9" fill="var(--muted)">x&#8322;=4</text>
+  <text x="590" y="266" font-family="sans-serif" font-size="10" fill="var(--muted)">x&#8321;</text>
+  <text x="366" y="40" font-family="sans-serif" font-size="10" fill="var(--muted)">x&#8322;</text>
+</svg>
+</div>
+<figcaption>A tree and its geometry are the same object. Each internal node is an axis-aligned cut; each leaf (R1, R2, R3) is a rectangle with a constant prediction. Adding depth adds cuts, subdividing rectangles further — which is why a deep tree can carve arbitrarily fine boxes and overfit.</figcaption>
+</figure>
+
+<p><strong>The staircase problem.</strong> Because cuts are axis-aligned, a diagonal or smooth true boundary must be approximated by a <em>staircase</em> of little steps — many splits to crudely follow a line that a single linear model captures exactly. This is the geometric weakness of trees, and a reason to prefer linear models (or feature engineering) when boundaries are known to be smooth and diagonal.</p>
+
+<p><strong>Depth = resolution.</strong> Shallow trees give coarse partitions (few big boxes, high bias); deep trees give fine partitions (many tiny boxes, high variance). Depth is the tree's capacity dial, exactly analogous to $k$ in KNN or $\gamma$ in an RBF SVM.</p>
+
+<h2 id="s8">8. Statistical Interpretation</h2>
+
+<p><strong>Piecewise-constant estimator.</strong> A tree estimates $\mathbb{E}[y\mid x]$ (regression) or $P(y=k\mid x)$ (classification) as a <em>piecewise-constant</em> function — constant within each leaf. This makes it a highly flexible non-parametric estimator with essentially no bias asymptotically (given enough depth) but potentially enormous variance.</p>
+
+<p><strong>The variance/instability problem — the crucial statistical fact.</strong> Trees are <em>high-variance</em> estimators: because splits are chosen greedily and a leaf's prediction rests on few samples, small perturbations in the training data can flip an early split and produce a wholly different tree. Two bootstrap samples of the same data can yield trees that look nothing alike. This instability is not a bug to be tuned away — it is intrinsic to greedy recursive partitioning, and it is precisely what <strong>bagging</strong> exploits: averaging many high-variance, low-bias trees reduces variance without adding bias (<span class="plain-ref" title="Lecture 7 is released in Week 8">coming in Week 8</span> makes this rigorous).</p>
+
+<p><strong>Leaf probabilities and calibration.</strong> Classification trees output class proportions $p_{mk}$ as probabilities, but these are coarse (few distinct values) and often overconfident at pure leaves (a leaf with 5/0 reports $P=1.0$ on tiny evidence). They usually need smoothing or calibration if probabilities matter.</p>
+
+<p><strong>Feature importance.</strong> A tree naturally scores each feature by the total impurity reduction its splits achieve (weighted by node size) — the <em>Gini importance</em>. This is an interpretability strength but a biased one: it favours high-cardinality/continuous features that offer more split points (§16, §18). Permutation importance is a less biased alternative.</p>
+
+<h2 id="s9">9. Training and Optimisation</h2>
+
+<p><strong>No gradient descent, no closed form — greedy recursive search.</strong> Unlike every model in Part I, a tree is not fitted by optimising a smooth loss. It is <em>constructed</em> by a greedy combinatorial search: at each node, exhaustively evaluate candidate splits and pick the best, then recurse. The "optimisation" is the split search, repeated at every node.</p>
+
+<p><strong>The split search in detail.</strong> For a numeric feature, sort the node's samples by that feature and consider thresholds at midpoints between consecutive distinct values; impurity for all thresholds can be computed in one pass by incrementally moving points from the right child to the left, updating class counts (or running sums for regression) in $O(1)$ per candidate. So one feature costs $O(N\log N)$ (the sort dominates). For categorical features, CART considers binary partitions of the categories.</p>
+
+<p><strong>Why greedy, not global.</strong> Optimal tree learning is NP-hard, so greedy top-down induction is the universal practical choice (§4.4). It is fast and effective, though sub-optimal — a limitation partly overcome by ensembles.</p>
+
+<p><strong>Controlling growth.</strong> Two philosophies: <em>pre-pruning</em> (early stopping via max_depth, min_samples_leaf, min_impurity_decrease — stop splitting when a criterion fails) and <em>post-pruning</em> (grow full, then cost-complexity prune with $\alpha$ chosen by CV, §4.5). Post-pruning is generally more principled (early stopping can halt before a valuable later split), but pre-pruning is cheaper and dominates in practice, especially inside ensembles.</p>
+
+<h2 id="s10">10. Hyperparameters</h2>
+
+<p><strong>max_depth — the depth limit (primary capacity dial).</strong></p>
+<ul>
+  <li><em>Mathematically:</em> caps the number of sequential splits, hence the fineness of the partition (at most $2^{\text{depth}}$ leaves).</li>
+  <li><em>Increasing it:</em> finer boxes, can fit more complex structure → <strong>lower bias, higher variance</strong>; unlimited depth overfits (memorises noise).</li>
+  <li><em>Decreasing it:</em> coarser partition → <strong>higher bias, lower variance</strong>; too shallow underfits (a depth-1 "stump" is nearly linear in effect).</li>
+  <li><em>Guidance:</em> tune by CV; shallow trees (3–8) are common as base learners in boosting, deeper trees in Random Forests.</li>
+</ul>
+
+<p><strong>min_samples_split / min_samples_leaf — minimum node/leaf sizes.</strong> Prevent splits that would create tiny, noise-fitting leaves. Increasing them regularises (higher bias, lower variance, smoother predictions); they directly bound how few samples a prediction can rest on. min_samples_leaf is especially effective against overfitting.</p>
+
+<p><strong>min_impurity_decrease — minimum gain to justify a split.</strong> A split is made only if it reduces impurity by at least this amount; larger values prune weak splits (more bias, less variance). This is pre-pruning by gain threshold.</p>
+
+<p><strong>ccp_alpha — cost-complexity pruning strength ($\alpha$ in §4.5).</strong> Post-pruning penalty per leaf. Increasing it prunes more aggressively (smaller tree, more bias, less variance); $\alpha=0$ is no pruning. Choose by CV — the principled way to control tree size.</p>
+
+<p><strong>max_features — features considered per split.</strong> Restricting the candidate features per split adds randomness (and speed); mostly relevant inside Random Forests (<span class="plain-ref" title="Lecture 7 is released in Week 8">coming in Week 8</span>), where it decorrelates trees.</p>
+
+<p><strong>criterion — impurity measure.</strong> <code>gini</code> vs <code>entropy</code> (classification), <code>squared_error</code> vs <code>absolute_error</code> (regression). Gini/entropy rarely differ; absolute_error gives median-predicting, outlier-robust regression leaves.</p>
+
+<h2 id="s11">11. Bias–Variance Behaviour</h2>
+<ul>
+  <li><strong>Overfitting (high variance) is the tree's dominant failure.</strong> Deep, unpruned trees isolate noise: near-zero train error, high test error, unstable structure. This is intrinsic — greedy splits on small leaves are fragile.</li>
+  <li><strong>Underfitting (high bias):</strong> very shallow trees or aggressive pruning give coarse, blocky predictions that miss real structure.</li>
+  <li><strong>Capacity</strong> is set by depth and leaf-size constraints; a fully grown tree is one of the highest-capacity models available (can reach zero training error on any consistent data).</li>
+  <li><strong>Regularisation</strong> = depth limits, min-leaf sizes, min-impurity-decrease, and cost-complexity pruning — all trade fit for stability.</li>
+  <li><strong>Data-size sensitivity:</strong> single trees are sensitive — more data helps, but the instability persists. This high-variance/low-bias profile is exactly the raw material bagging needs: averaging many such trees (<span class="plain-ref" title="Lecture 7 is released in Week 8">coming in Week 8</span>) slashes variance while keeping bias low, which is why Random Forests dramatically outperform single trees.</li>
+</ul>
+
+<h2 id="s12">12. Computational Complexity</h2>
+
+<p>Let $n$ = samples, $p$ = features, $d$ = depth.</p>
+<ul>
+  <li><strong>Training:</strong> at each level, evaluating all features requires sorting — $O(np\log n)$ overall for a balanced tree (the sort per feature dominates; sorted feature columns can be cached). Roughly $O(np\log n \cdot d)$ in the worst case, but typically near $O(np\log n)$ — fast and scalable.</li>
+  <li><strong>Prediction:</strong> $O(d)$ per sample — just follow a path from root to leaf, one comparison per level. Extremely fast (often $\log n$ depth), a major deployment advantage.</li>
+  <li><strong>Memory:</strong> $O(\text{nodes})$ — proportional to tree size, tiny compared to storing data (unlike KNN).</li>
+</ul>
+<p><strong>Scalability:</strong> trees train and predict quickly and scale well to large $n$ and moderate $p$. This efficiency is why ensembles of hundreds of trees remain practical — and why histogram-based tree builders (LightGBM/XGBoost, Lectures <span class="plain-ref" title="Lecture 9 is released in Week 10">9</span>–<span class="plain-ref" title="Lecture 10 is released in Week 11">10</span>) push this even further by bucketing feature values to avoid repeated sorting.</p>
+
+<h2 id="s13">13. Data Preparation</h2>
+<ul>
+  <li><strong>Feature scaling is unnecessary.</strong> Splits use thresholds on one feature at a time, and any monotone transformation (log, standardisation) leaves the split order — and hence the tree — unchanged. This is a genuine convenience versus KNN/SVM, where scaling is critical. (Contrast explicitly: a tree's split "$x_j\le t$" is invariant to rescaling $x_j$; a distance $\|x-x'\|$ is not.)</li>
+  <li><strong>Monotone transformations don't help either</strong> — no need to normalise skewed features; the tree only cares about ordering.</li>
+  <li><strong>Categorical variables:</strong> CART/scikit-learn require encoding (one-hot or ordinal); note one-hot on high-cardinality features creates many sparse binary splits and can weaken trees — some implementations (CatBoost, LightGBM) handle categoricals natively (Lectures <span class="plain-ref" title="Lecture 10 is released in Week 11">10</span>–<span class="plain-ref" title="Lecture 11 is released in Week 12">11</span>).</li>
+  <li><strong>Missing values:</strong> some tree algorithms handle them natively via surrogate splits (CART) or default directions (XGBoost/LightGBM); scikit-learn's classic tree needs imputation, though newer versions support missing values in some estimators.</li>
+  <li><strong>Outliers:</strong> trees are robust to outliers in <em>features</em> (an extreme value just lands in a leaf; splits are threshold-based, not distance-based) — another advantage over linear/distance methods. Outliers in the <em>target</em> can still affect regression leaves (use absolute_error for robustness).</li>
+  <li><strong>Feature engineering:</strong> trees capture interactions automatically, so manual interaction terms are less necessary; but they cannot create smooth/diagonal boundaries, so a well-chosen linear combination feature can help.</li>
+  <li><strong>Class imbalance:</strong> use class_weight or resampling; impurity measures can be dominated by the majority class otherwise.</li>
+</ul>
+
+<h2 id="s14">14. Evaluation</h2>
+<ul>
+  <li><strong>Classification:</strong> accuracy, precision/recall/F1, ROC-AUC/PR-AUC (using leaf probabilities as scores). Note the coarse probabilities limit AUC granularity for a single shallow tree.</li>
+  <li><strong>Regression:</strong> MAE, MSE, RMSE, $R^2$ (<a href="../01-linear-regression/">Lecture 1</a>).</li>
+  <li><strong>Tree-specific:</strong> tree size (leaves/depth) and the train-vs-test gap are direct overfitting indicators — a large gap with a deep tree is the classic signature.</li>
+</ul>
+<p><strong>Why metrics mislead for a single tree:</strong> training accuracy is nearly meaningless for an unpruned tree (it can be 100%); leaf probabilities are overconfident and poorly calibrated; and a single tree's metrics are <em>unstable</em> across resamples — report cross-validated scores with their spread, and prefer ensembles when you need reliable accuracy.</p>
+
+<h2 id="s15">15. Validation Strategy</h2>
+<ul>
+  <li><strong>$k$-fold / stratified CV</strong> to tune max_depth, min_samples_leaf, and ccp_alpha; stratify for classification.</li>
+  <li><strong>Cost-complexity pruning path:</strong> scikit-learn's <code>cost_complexity_pruning_path</code> yields candidate $\alpha$ values; select by CV — the standard, principled way to size a tree.</li>
+  <li><strong>Nested CV</strong> when reporting generalisation after tuning.</li>
+  <li><strong>Grouped / time-series CV</strong> per data structure.</li>
+</ul>
+<p><strong>Leakage risks:</strong> because trees can exploit any feature that separates classes, a leaked identifier or target-derived feature will be split on immediately and give deceptively perfect training/CV results — audit features. Do any target-based encoding inside folds.</p>
+
+<h2 id="s16">16. Diagnostics</h2>
+<ul>
+  <li><strong>Visualise the tree</strong> (<code>plot_tree</code>/<code>export_text</code>) — read the actual split questions and leaf class distributions; unmatched interpretability. Nonsensical top splits flag leakage or bad features.</li>
+  <li><strong>Train-vs-test error vs depth</strong> — the U-shaped validation curve locates the depth sweet spot and shows the overfitting onset.</li>
+  <li><strong>Decision-boundary plot (2D)</strong> — see the axis-aligned staircase and how depth refines it.</li>
+  <li><strong>Feature importance</strong> (Gini and permutation) — which features drive splits; compare the two, since Gini importance is biased toward high-cardinality features.</li>
+  <li><strong>Leaf-size distribution</strong> — many tiny leaves indicate overfitting; enforce min_samples_leaf.</li>
+  <li><strong>Cost-complexity pruning path</strong> — plot impurity vs $\alpha$ and CV score vs $\alpha$ to choose the pruning level.</li>
+  <li><strong>Calibration plot</strong> — if using probabilities, check (and likely correct) the coarse leaf probabilities.</li>
+</ul>
+
+<h2 id="s17">17. Strengths</h2>
+<ul>
+  <li><strong>Interpretability — the headline strength.</strong> A trained tree is a readable flowchart; each prediction is explained by a short path of threshold tests. Non-specialists (clinicians, regulators) can follow it, and it mirrors human decision-making.</li>
+  <li><strong>No feature scaling or normalisation needed.</strong> Splits are threshold- and order-based, invariant to monotone transforms — minimal preprocessing.</li>
+  <li><strong>Handles mixed feature types and nonlinearities automatically.</strong> Numeric and (encoded) categorical features coexist; interactions and nonlinear thresholds are captured without manual engineering.</li>
+  <li><strong>Robust to outliers in features and to irrelevant features.</strong> Extreme feature values just land in a leaf; useless features simply never get selected for splits.</li>
+  <li><strong>Fast training and very fast prediction.</strong> $O(np\log n)$ to build, $O(d)$ to predict — deployable at scale and low latency.</li>
+  <li><strong>Native feature importance.</strong> Impurity reduction per feature gives an immediate (if biased) importance ranking.</li>
+  <li><strong>The building block of the best tabular models.</strong> Their high-variance/low-bias profile is exactly what ensembles need.</li>
+</ul>
+
+<h2 id="s18">18. Weaknesses and Failure Modes</h2>
+<ul>
+  <li><strong>High variance / instability.</strong> Small data changes can produce a completely different tree; predictions are unstable. <em>Example:</em> removing one influential point flips the root split and reshapes the whole tree — which is why single trees are rarely deployed alone.</li>
+  <li><strong>Overfitting without pruning.</strong> Unrestricted growth memorises noise (100% train accuracy, poor test). Requires depth/leaf limits or pruning.</li>
+  <li><strong>Axis-aligned staircase boundaries.</strong> Smooth or diagonal boundaries are approximated crudely by many steps. <em>Example:</em> the boundary $x_1+x_2=1$ (trivial for a linear model) needs many splits and still looks jagged.</li>
+  <li><strong>Greedy, locally-optimal splits.</strong> Short-sighted split choices can miss globally better trees (the XOR pattern needs two splits with no single first split showing gain — a classic greedy failure).</li>
+  <li><strong>Biased feature importance.</strong> Gini importance inflates high-cardinality/continuous features (more thresholds to try); use permutation importance to check.</li>
+  <li><strong>Poor extrapolation.</strong> Regression trees predict a constant outside the training range — they cannot extrapolate trends (a tree fit on $y=x$ predicts a flat value beyond the largest training $x$).</li>
+  <li><strong>Coarse, overconfident probabilities.</strong> Leaf proportions take few values and overstate confidence at pure leaves.</li>
+  <li><strong>Struggles with linear relationships.</strong> A relationship a linear model captures in one parameter needs many splits for a tree to approximate.</li>
+</ul>
+
+<h2 id="s19">19. Comparison With Related Algorithms</h2>
+
+<table>
+<thead>
+<tr><th>Aspect</th><th>Decision Tree</th><th>Random Forest</th><th>Gradient Boosting</th><th>Linear / Logistic</th></tr>
+</thead>
+<tbody>
+<tr><td>Structure</td><td>single tree</td><td>bagged trees (parallel)</td><td>boosted trees (sequential)</td><td>global linear</td></tr>
+<tr><td>Bias / variance</td><td>low bias, high variance</td><td>low bias, reduced variance</td><td>reduces bias then variance</td><td>higher bias, low variance</td></tr>
+<tr><td>Boundary</td><td>axis-aligned steps</td><td>smoother steps (averaged)</td><td>smoother steps</td><td>linear / smooth</td></tr>
+<tr><td>Interpretability</td><td>high (flowchart)</td><td>low</td><td>low</td><td>high (coefficients)</td></tr>
+<tr><td>Scaling needed</td><td>no</td><td>no</td><td>no</td><td>yes (regularised)</td></tr>
+<tr><td>Accuracy (tabular)</td><td>modest</td><td>strong</td><td>usually best</td><td>modest (if nonlinear)</td></tr>
+</tbody>
+</table>
+
+<p><strong>Tree → Random Forest (<span class="plain-ref" title="Lecture 7 is released in Week 8">coming in Week 8</span>).</strong> A single tree's fatal flaw is variance. Random Forests fix it by <em>bagging</em>: train many trees on bootstrap samples with random feature subsets, then average. Averaging decorrelated low-bias trees slashes variance while preserving low bias — dramatically more accurate and stable, at the cost of interpretability. This is the single most important "why" in Part II, and the tree's instability is the reason it works.</p>
+
+<p><strong>Tree → Gradient Boosting (Lectures <span class="plain-ref" title="Lecture 8 is released in Week 9">8</span>–<span class="plain-ref" title="Lecture 11 is released in Week 12">11</span>).</strong> Boosting also builds many trees, but <em>sequentially</em>, each correcting the previous ensemble's errors (fitting the residuals/gradient). Where bagging attacks variance, boosting attacks <em>bias</em> (with regularisation to control variance), typically yielding the best tabular accuracy. Both start from the humble tree.</p>
+
+<p><strong>Tree vs linear models.</strong> Trees win when relationships are nonlinear with interactions and interpretability-as-rules is valued; linear models win when relationships are (near-)linear, when smooth extrapolation is needed, or when calibrated probabilities/inference matter. Trees need no scaling; linear regularised models do.</p>
+
+<h2 id="s20">20. When I Should Use It</h2>
+
+<p><strong>Use a single decision tree when:</strong></p>
+<ul>
+  <li><strong>Interpretability is paramount</strong> — you need a human-readable, auditable decision rule (triage, policy, simple business rules).</li>
+  <li>You want a <strong>quick, preprocessing-light baseline</strong> on tabular data (no scaling, mixed types, handles interactions).</li>
+  <li>The relationships are <strong>nonlinear with interactions</strong> and a flowchart is a natural representation.</li>
+  <li>You need <strong>very fast prediction</strong> and a tiny model footprint.</li>
+</ul>
+
+<p><strong>Avoid a single tree (prefer an ensemble or other model) when:</strong></p>
+<ul>
+  <li>You need <strong>maximum accuracy</strong> on tabular data → Random Forest or gradient boosting (almost always better).</li>
+  <li>You need <strong>stable, low-variance</strong> predictions → single trees are unstable.</li>
+  <li>The boundary is <strong>smooth/diagonal</strong> or the relationship is <strong>linear</strong> → linear models or feature engineering.</li>
+  <li>You must <strong>extrapolate</strong> beyond the training range → trees predict constants.</li>
+  <li>You need <strong>well-calibrated probabilities</strong> → leaf proportions are coarse/overconfident.</li>
+</ul>
+
+<h2 id="s21">21. Python Implementation From Scratch</h2>
+
+<pre><code>import numpy as np
+
+class DecisionTreeScratch:
+    """CART classification tree with Gini impurity, from NumPy."""
+
+    def __init__(self, max_depth=4, min_samples_split=2):
+        self.max_depth = max_depth
+        self.min_samples_split = min_samples_split
+        self.tree_ = None
+
+    def _gini(self, y):
+        # 1 − Σ p_k²  over the class proportions in y.
+        _, counts = np.unique(y, return_counts=True)
+        p = counts / counts.sum()
+        return 1.0 - (p ** 2).sum()
+
+    def _best_split(self, X, y):
+        n, p = X.shape
+        parent = self._gini(y)
+        best = {"gain": 0.0, "feature": None, "thr": None}
+        for j in range(p):                                  # try every feature
+            thresholds = np.unique(X[:, j])
+            for t in thresholds:                            # try every threshold
+                left = X[:, j] <= t
+                if left.sum() < 1 or (~left).sum() < 1:
+                    continue
+                # weighted child impurity, then gain = parent − children
+                nL, nR = left.sum(), (~left).sum()
+                child = (nL / n) * self._gini(y[left]) + (nR / n) * self._gini(y[~left])
+                gain = parent - child
+                if gain > best["gain"]:
+                    best = {"gain": gain, "feature": j, "thr": t}
+        return best
+
+    def _build(self, X, y, depth):
+        # Leaf conditions: pure, too small, or at max depth.
+        if (depth >= self.max_depth or len(y) < self.min_samples_split
+                or len(np.unique(y)) == 1):
+            vals, counts = np.unique(y, return_counts=True)
+            return {"leaf": True, "pred": vals[counts.argmax()],
+                    "proba": counts / counts.sum(), "classes": vals}
+        split = self._best_split(X, y)
+        if split["feature"] is None or split["gain"] <= 0:  # no useful split
+            vals, counts = np.unique(y, return_counts=True)
+            return {"leaf": True, "pred": vals[counts.argmax()]}
+        j, t = split["feature"], split["thr"]
+        left = X[:, j] <= t
+        return {"leaf": False, "feature": j, "thr": t,
+                "left":  self._build(X[left],  y[left],  depth + 1),
+                "right": self._build(X[~left], y[~left], depth + 1)}
+
+    def fit(self, X, y):
+        self.tree_ = self._build(np.asarray(X, float), np.asarray(y), 0)
+        return self
+
+    def _predict_one(self, x, node):
+        if node["leaf"]:
+            return node["pred"]
+        branch = node["left"] if x[node["feature"]] <= node["thr"] else node["right"]
+        return self._predict_one(x, branch)
+
+    def predict(self, X):
+        X = np.asarray(X, float)
+        return np.array([self._predict_one(x, self.tree_) for x in X])
+
+# --- demo -----------------------------------------------------------
+from sklearn.datasets import load_iris
+X, y = load_iris(return_X_y=True)
+model = DecisionTreeScratch(max_depth=3).fit(X, y)
+print("train accuracy:", (model.predict(X) == y).mean())</code></pre>
+
+<p><strong>Correspondence to the maths.</strong></p>
+<ul>
+  <li><code>_gini</code> is $1-\sum_k p_k^2$ from §3.</li>
+  <li><code>_best_split</code> implements the greedy search of §5: for every feature and threshold it computes the weighted child impurity and the gain (§3 box), keeping the maximum.</li>
+  <li><code>_build</code> is the recursion of §5 with the leaf/stopping conditions of §4.5 (purity, size, depth).</li>
+  <li><code>_predict_one</code> routes a point down the split tests to a leaf (§3).</li>
+</ul>
+<p><em>(A regression tree changes only the impurity to variance and the leaf value to the mean, per §4.3.)</em></p>
+
+<h2 id="s22">22. Production Python Implementation</h2>
+
+<pre><code>import numpy as np
+from sklearn.tree import DecisionTreeClassifier, plot_tree, export_text
+from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.metrics import classification_report
+import matplotlib.pyplot as plt
+
+# No scaling pipeline needed — trees are scale-invariant.
+clf = DecisionTreeClassifier(criterion="gini", random_state=0)
+
+# Tune capacity: depth, leaf size, and cost-complexity pruning together.
+grid = GridSearchCV(
+    clf,
+    {"max_depth":        [3, 5, 8, None],
+     "min_samples_leaf": [1, 5, 20],
+     "ccp_alpha":        [0.0, 0.001, 0.01]},     # cost-complexity pruning
+    scoring="f1_macro",
+    cv=StratifiedKFold(5, shuffle=True, random_state=0),
+    n_jobs=-1,
+)
+grid.fit(X_train, y_train)
+print("best:", grid.best_params_)
+best = grid.best_estimator_
+print(classification_report(y_test, best.predict(X_test)))
+
+# ---- Interpretability: read the tree ----
+print(export_text(best, feature_names=list(feature_names)))   # text rules
+plt.figure(figsize=(14, 8))
+plot_tree(best, feature_names=feature_names, class_names=class_names,
+          filled=True, rounded=True)
+plt.show()
+
+# ---- Principled pruning via the cost-complexity path ----
+path = DecisionTreeClassifier(random_state=0).cost_complexity_pruning_path(X_train, y_train)
+alphas = path.ccp_alphas          # candidate α values (increasing pruning)
+# fit a tree per α, pick the α with best CV score (bias–variance sweet spot)
+
+# ---- Feature importance: compare Gini vs permutation (less biased) ----
+from sklearn.inspection import permutation_importance
+gini_imp = best.feature_importances_
+perm = permutation_importance(best, X_test, y_test, n_repeats=10, random_state=0)</code></pre>
+
+<p><strong>Notes.</strong> No scaling pipeline is needed (trees are scale-invariant). Tune <code>max_depth</code>, <code>min_samples_leaf</code>, and <code>ccp_alpha</code> jointly by CV to control capacity. Use <code>plot_tree</code>/<code>export_text</code> to exploit the tree's interpretability, and compare Gini importance with permutation importance because the former is biased toward high-cardinality features (§18).</p>
+
+<h2 id="s23">23. Library Parameters Mapped to Mathematics</h2>
+
+<p><strong><code>sklearn.tree.DecisionTreeClassifier / DecisionTreeRegressor</code></strong></p>
+<ul>
+  <li><code>criterion</code> — the impurity $I$ of §3: <code>'gini'</code> ($1-\sum_k p_k^2$) or <code>'entropy'</code> ($-\sum_k p_k\log_2 p_k$) for classification; <code>'squared_error'</code> (variance, mean-predicting leaves) or <code>'absolute_error'</code> (median-predicting, robust) for regression. Determines what "purity" the gain formula maximises.</li>
+  <li><code>max_depth</code> — caps sequential splits, bounding partition fineness (≤ $2^{\text{depth}}$ leaves); the primary capacity/variance dial (§10, §11). More depth → lower bias, higher variance.</li>
+  <li><code>min_samples_split</code> / <code>min_samples_leaf</code> — minimum samples to split a node / to form a leaf; enforce that each prediction rests on enough data. Larger → more regularisation (higher bias, lower variance), smoother predictions.</li>
+  <li><code>min_impurity_decrease</code> — the minimum gain (§3 box) required to accept a split; a pre-pruning threshold that removes weak splits.</li>
+  <li><code>ccp_alpha</code> — the cost-complexity penalty $\alpha$ per leaf in $R_\alpha(T)=R(T)+\alpha|T|$ (§4.5). Larger $\alpha$ prunes more (smaller tree, higher bias, lower variance); the principled post-pruning knob, chosen by CV.</li>
+  <li><code>max_features</code> — number of features considered per split; restricting it injects randomness and decorrelation (central to Random Forests, <span class="plain-ref" title="Lecture 7 is released in Week 8">coming in Week 8</span>) and speeds training.</li>
+  <li><code>class_weight</code> — weights classes in the impurity computation to counter imbalance (§13); effectively rescales the class proportions $p_{mk}$.</li>
+  <li><code>splitter</code> — <code>'best'</code> (exhaustive best split, §5) or <code>'random'</code> (best among random thresholds — faster, more randomised, used in ExtraTrees).</li>
+</ul>
+
+<h2 id="s24">24. Common Interview Questions</h2>
+
+<p><strong>1. How does a decision tree decide where to split?</strong><br>
+It greedily searches every feature and threshold for the split maximising information gain = parent impurity minus the weighted average child impurity (Gini/entropy for classification, variance reduction for regression), and recurses on each child.</p>
+
+<p><strong>2. Gini vs entropy — what's the difference and does it matter?</strong><br>
+Gini $=1-\sum_k p_k^2$ is the expected misclassification rate under random labelling; entropy $=-\sum_k p_k\log_2 p_k$ is expected information (bits). Both peak at even mixtures and are zero at purity; they almost always pick the same splits. Gini avoids logs (cheaper) and is scikit-learn's default.</p>
+
+<p><strong>3. Why do decision trees overfit, and how do you prevent it?</strong><br>
+Unrestricted growth can isolate each training point in a pure leaf, memorising noise (zero train error, poor test). Prevent with pre-pruning (max_depth, min_samples_leaf, min_impurity_decrease) or post-pruning (cost-complexity, ccp_alpha) chosen by CV — and, best of all, ensembling.</p>
+
+<p><strong>4. Why don't trees need feature scaling?</strong><br>
+Splits are single-feature threshold tests ("$x_j\le t$"), invariant to any monotone transformation of that feature. Unlike distance-based methods, no cross-feature magnitude comparison occurs, so scaling changes nothing.</p>
+
+<p><strong>5. Explain the high-variance/instability of trees and its consequence.</strong><br>
+Greedy splits chosen from small samples are fragile: a small data change can flip an early split and reshape the whole tree, so predictions vary a lot across resamples. This low-bias/high-variance profile is exactly what bagging exploits — averaging many trees (Random Forest) cuts variance without raising bias.</p>
+
+<p><strong>6. Why is optimal tree construction not attempted, and what is done instead?</strong><br>
+Finding the globally optimal tree is NP-hard, so CART uses greedy top-down induction (best immediate split at each node). It's fast and effective but locally optimal — it can miss globally better trees (e.g. XOR), a gap partly closed by ensembles.</p>
+
+<p><strong>7. How do regression trees differ from classification trees?</strong><br>
+Impurity becomes node variance (mean squared deviation), splits maximise variance reduction, and each leaf predicts the mean of its samples (the constant minimising squared error). Absolute-error criterion predicts the median instead.</p>
+
+<p><strong>8. What is cost-complexity pruning?</strong><br>
+Grow a full tree, then minimise $R_\alpha(T)=R(T)+\alpha|T|$ over subtrees. Increasing $\alpha$ collapses the weakest links (least error reduction per leaf) upward, yielding a nested sequence of subtrees; pick $\alpha$ by cross-validation — the tree analogue of $\ell$-regularisation.</p>
+
+<p><strong>9. Are decision-tree feature importances trustworthy?</strong><br>
+Gini importance (total impurity reduction per feature) is convenient but biased toward high-cardinality/continuous features, which offer more split points, and it can be misleading with correlated features. Cross-check with permutation importance, which measures the drop in performance when a feature is shuffled.</p>
+
+<p><strong>10. Why can't a regression tree extrapolate?</strong><br>
+Each leaf predicts a constant (the training mean of its region), and any input beyond the training range still falls into a boundary leaf, returning that constant. A tree fit on $y=x$ predicts a flat value beyond the largest training $x$ — it cannot continue a trend.</p>
+
+<p><strong>11. (Debugging) Your tree gets 100% training accuracy but poor test accuracy. Diagnose.</strong><br>
+Classic overfitting from unrestricted depth — the tree memorised the data. Limit max_depth, raise min_samples_leaf, apply ccp_alpha (tune by CV), or switch to a Random Forest/boosting. Also check for target leakage if even a shallow tree is near-perfect.</p>
+
+<p><strong>12. Why does a single tree struggle with a diagonal boundary like $x_1+x_2=1$?</strong><br>
+Splits are axis-aligned, so a diagonal must be approximated by a staircase of many perpendicular cuts — inefficient and jagged. A linear model captures it exactly with one boundary; a tree needs depth and still only approximates it.</p>
+
+<h2 id="s25">25. Common Misconceptions</h2>
+<ol>
+  <li><strong>"Decision trees need normalised/scaled features."</strong> They don't — splits are threshold-based and invariant to monotone transformations. Scaling is wasted effort for trees.</li>
+  <li><strong>"A deeper tree is always more accurate."</strong> Deeper means lower bias but higher variance; past a point it overfits and test accuracy falls. The best depth is intermediate, chosen by CV.</li>
+  <li><strong>"Feature importance tells you the true causal/most-useful features."</strong> Gini importance is biased toward high-cardinality features and split-order dependent; it reflects how the tree used features, not ground-truth importance. Use permutation importance to sanity-check.</li>
+  <li><strong>"Trees find the optimal set of splits."</strong> They are greedy and locally optimal; the globally best tree is NP-hard and not computed, so trees can be short-sighted (e.g. XOR).</li>
+  <li><strong>"Leaf proportions are reliable probabilities."</strong> They are coarse (few values) and overconfident at pure leaves resting on few samples; calibrate if probabilities matter.</li>
+  <li><strong>"A single tree is a strong model."</strong> On its own it is modest and unstable; its real value is as the base learner of Random Forests and boosting, which are among the best tabular models.</li>
+</ol>
+
+<h2 id="s26">26. Exercises</h2>
+
+<h3>Level 1: Conceptual</h3>
+<ol>
+  <li>Explain information gain in words and why maximising it produces purer nodes.</li>
+  <li>Why are decision trees invariant to feature scaling and monotone transformations?</li>
+  <li>Describe two distinct causes of overfitting in a tree and a remedy for each.</li>
+  <li>Explain why a single tree is unstable and how that instability is turned to advantage by ensembles.</li>
+  <li>Give a relationship a linear model handles trivially but a tree handles poorly, and vice versa.</li>
+</ol>
+
+<h3>Level 2: Mathematical</h3>
+<ol>
+  <li>For a node with class proportions $(0.7,0.3)$, compute the Gini impurity and the entropy.</li>
+  <li>Show that for a regression leaf the constant minimising squared error is the sample mean.</li>
+  <li>A split sends $(4A,0B)$ left and $(1A,5B)$ right from a parent $(5A,5B)$. Compute the Gini information gain.</li>
+  <li>Prove entropy is maximised at the uniform distribution for a two-class node (find the $p$ maximising $-p\log_2 p-(1-p)\log_2(1-p)$).</li>
+  <li>Write the cost-complexity objective and explain how increasing $\alpha$ changes the pruned tree size.</li>
+  <li>In the heart-attack example (§6.2), the older high-blood-pressure node $(2G,4F)$ could be split on a different variable that sends $(1G,2F)$ each way. (a) Compute its Gini gain and explain why the tree prefers sinus tachycardia. (b) Suppose a missed high-risk patient is judged five times as costly as a false alarm. Which label minimises expected cost for a leaf containing $(1G,2F)$, and how does that differ from the majority label?</li>
+</ol>
+
+<h3>Level 3: Applied</h3>
+<ol>
+  <li>Implement the from-scratch tree (§21), then add a regression variant (variance impurity, mean leaves) and test it on a simple dataset.</li>
+  <li>On a real dataset, plot train and validation accuracy vs max_depth and identify the overfitting onset.</li>
+  <li>Use <code>cost_complexity_pruning_path</code> to build the $\alpha$ sequence, fit a tree per $\alpha$, and select the best by CV; plot CV score vs $\alpha$.</li>
+  <li>Compare Gini and permutation feature importances on data with a high-cardinality feature and explain the discrepancy.</li>
+  <li>Visualise (2D) how the decision boundary of a tree changes as max_depth increases from 1 to 10, and relate it to the staircase/overfitting discussion.</li>
+</ol>
+
+<h2 id="s26s">26(s). Solutions</h2>
+
+<h3>Level 1</h3>
+<ol>
+  <li>Information gain is the drop in impurity (uncertainty about the label) from a split: parent impurity minus the size-weighted child impurity. Maximising it selects the question that best separates classes, so children are purer and predictions more confident/correct.</li>
+  <li>Splits are single-feature threshold tests; any monotone transform preserves the ordering of a feature's values, so the same points fall on each side of every threshold — the tree is unchanged. No cross-feature magnitude comparison occurs.</li>
+  <li>(a) Excessive depth memorising noise → limit depth / prune (ccp_alpha). (b) Tiny leaves resting on few points → raise min_samples_leaf. Also: no min-gain threshold → set min_impurity_decrease.</li>
+  <li>Greedy splits from small samples are fragile, so small data changes reshape the tree (high variance). Bagging averages many such low-bias, high-variance, decorrelated trees, cancelling their variance while keeping bias low (Random Forest).</li>
+  <li>Linear-easy/tree-hard: $y=x_1+x_2$ (a diagonal/linear relation needs a staircase of splits). Tree-easy/linear-hard: an interaction like "high risk only if age&gt;60 AND smoker" (a tree captures it in two splits; a linear model needs an explicit interaction term).</li>
+</ol>
+
+<h3>Level 2</h3>
+<ol>
+  <li>Gini $=1-(0.7^2+0.3^2)=1-(0.49+0.09)=0.42$. Entropy $=-0.7\log_2 0.7-0.3\log_2 0.3$ $=-0.7(-0.515)-0.3(-1.737)$ $=0.360+0.521=0.881$ bits.</li>
+  <li>Minimise $\sum_i(y_i-c)^2$: derivative $-2\sum_i(y_i-c)=0\Rightarrow \sum_i y_i=Nc\Rightarrow c=\bar y$. The second derivative $2N&gt;0$ confirms a minimum.</li>
+  <li>Parent Gini $=1-(0.5^2+0.5^2)=0.5$. Left $(4A,0B)$: Gini $0$, weight $4/10$. Right $(1A,5B)$: $p_A=1/6,p_B=5/6$, Gini $=1-((1/6)^2+(5/6)^2)=1-(0.0278+0.6944)=0.2778$, weight $6/10$. Weighted child $=0.4(0)+0.6(0.2778)=0.1667$. Gain $=0.5-0.1667=0.333$.</li>
+  <li>Let $f(p)=-p\log_2 p-(1-p)\log_2(1-p)$. $f'(p)=\log_2\frac{1-p}{p}=0\Rightarrow\frac{1-p}{p}=1\Rightarrow p=0.5$; $f''&lt;0$ there, so it's a maximum, with $f(0.5)=1$ bit.</li>
+  <li>$R_\alpha(T)=R(T)+\alpha|T|$. As $\alpha$ increases, each leaf's "cost" rises, so subtrees whose error reduction per leaf is smallest than $\alpha$ are collapsed; the minimising subtree shrinks monotonically, from the full tree ($\alpha=0$) to the root ($\alpha$ large).</li>
+  <li>(a) Each child $(1G,2F)$ has Gini $1-\big((1/3)^2+(2/3)^2\big)=4/9$, the same as the parent, so the weighted child Gini is $4/9$ and the gain is $0$: the split leaves the class mix unchanged in both children. Sinus tachycardia gives gain $0.222$ (§6.2) because it separates a pure $F$ group. (b) Labelling the leaf $F$ misses one high-risk patient, expected cost $1\times5=5$; labelling it $G$ raises two false alarms, cost $2\times1=2$. The cost-minimising label is $G$, although the majority is $F$. With cost ratio $c$ for a miss, a leaf is labelled $G$ whenever $c\,n_G&gt;n_F$, so here any $c&gt;2$ flips it.</li>
+</ol>
+
+<h3>Level 3</h3>
+<ol>
+  <li>The regression variant (impurity = variance, leaf = mean) fits piecewise-constant steps; on $y=\sin x$ + noise it approximates the curve as a staircase whose resolution grows with depth.</li>
+  <li>Train accuracy rises monotonically toward 100% with depth; validation accuracy rises then falls — the peak marks the bias–variance sweet spot and the onset of overfitting.</li>
+  <li>The pruning path gives increasing $\alpha$ with progressively smaller trees; CV score vs $\alpha$ is unimodal — pick the $\alpha$ (often the largest within one SE of the best) for a simpler, robust tree.</li>
+  <li>Gini importance inflates the high-cardinality feature (many thresholds → more chances to reduce impurity), while permutation importance, measuring actual predictive contribution, ranks it lower — exposing the bias.</li>
+  <li>At depth 1 the boundary is a single axis-aligned cut (underfit); as depth grows it becomes a finer staircase hugging the training points (overfit by depth ~10), visually demonstrating the capacity/variance trade-off.</li>
+</ol>
+
+<h2 id="s27">27. Summary Cheat Sheet: Decision Trees</h2>
+
+<table>
+<thead><tr><th>Attribute</th><th>Summary</th></tr></thead>
+<tbody>
+<tr><td><strong>Problem type</strong></td><td>Supervised classification &amp; regression; non-parametric, hierarchical</td></tr>
+<tr><td><strong>Model</strong></td><td>Recursive axis-aligned partition; constant prediction per leaf</td></tr>
+<tr><td><strong>Split criterion</strong></td><td>Max information gain: parent impurity − weighted child impurity</td></tr>
+<tr><td><strong>Impurity</strong></td><td>Gini $1-\sum p_k^2$ / entropy $-\sum p_k\log_2 p_k$ (class); variance (regression)</td></tr>
+<tr><td><strong>Leaf prediction</strong></td><td>Majority class / class proportions; mean (regression)</td></tr>
+<tr><td><strong>Fitting</strong></td><td>Greedy recursive split search (no gradient/closed form); optional pruning</td></tr>
+<tr><td><strong>Key assumptions</strong></td><td>Axis-aligned rectangular structure; greedy splits adequate; no distributional assumptions</td></tr>
+<tr><td><strong>Hyperparameters</strong></td><td>max_depth, min_samples_leaf/split, min_impurity_decrease, ccp_alpha, criterion, max_features</td></tr>
+<tr><td><strong>Scaling required?</strong></td><td>No — invariant to monotone feature transforms</td></tr>
+<tr><td><strong>Handles nonlinearities?</strong></td><td>Yes (interactions automatic); but axis-aligned staircase only</td></tr>
+<tr><td><strong>Handles categoricals?</strong></td><td>Via encoding (native in some libraries: CatBoost/LightGBM)</td></tr>
+<tr><td><strong>Interpretable?</strong></td><td>Very — readable flowchart of rules</td></tr>
+<tr><td><strong>Probabilities?</strong></td><td>Coarse leaf proportions; overconfident, often need calibration</td></tr>
+<tr><td><strong>Training cost</strong></td><td>~$O(np\log n)$; prediction $O(\text{depth})$; memory $O(\text{nodes})$</td></tr>
+<tr><td><strong>Main advantages</strong></td><td>Interpretable, no scaling, handles mixed types/interactions, robust to outliers, fast</td></tr>
+<tr><td><strong>Major weaknesses</strong></td><td>High variance/unstable, overfits, axis-aligned staircase, greedy, poor extrapolation</td></tr>
+<tr><td><strong>Ideal use cases</strong></td><td>Interpretable rules, quick tabular baselines; base learner for ensembles</td></tr>
+</tbody>
+</table>
+
+<p><strong>Connections to carry forward:</strong> the decision tree is the foundation of Part II. Its defining trait — <em>low bias, high variance, unstable</em> — is not a defect to eliminate but the raw material two great ensemble ideas exploit. <strong>Bagging</strong> averages many decorrelated trees to cancel their variance, giving <strong>Random Forests</strong> (<span class="plain-ref" title="Lecture 7 is released in Week 8">coming in Week 8</span>); the more independent the trees, the greater the variance reduction — which is why the next lecture derives exactly how averaging correlated estimators reduces variance. <strong>Boosting</strong> instead grows shallow trees <em>sequentially</em>, each correcting the last, attacking bias to produce <strong>Gradient Boosting</strong> and its industrial forms — <strong>XGBoost, LightGBM, CatBoost</strong> (Lectures <span class="plain-ref" title="Lecture 8 is released in Week 9">8</span>–<span class="plain-ref" title="Lecture 11 is released in Week 12">11</span>). The impurity/gain machinery, greedy split search, and regularisation-by-pruning introduced here reappear, refined, in every one of those methods. Keep in mind the recurring themes this lecture reinforces: <em>capacity control</em> (depth/pruning here, as $\lambda$/margin/$k$ elsewhere) and the <em>bias–variance trade-off</em> as the organising principle of model design.</p>
+</main>
+</div>
+</body>
+</html>

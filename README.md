@@ -35,6 +35,7 @@ Lectures are released one at a time alongside the LinkedIn newsletter.
 | 04 | Naive Bayes | Why does a wrong independence assumption still work? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/04-naive-bayes/) |
 | 05 | Support Vector Machines | What does 'maximum margin' buy you, and what is a kernel really doing? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/05-support-vector-machines/) |
 | P1 | Part I project: five models, 50,000 film reviews | Which Part I classifier reads a review best, and do the claims made in Part I hold on real data? | [Read project](https://drmshoaib.github.io/whats-under-the-hood/p1-part-i-project/) |
+| 06 | Decision Trees | How does a tree decide where to split? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/06-decision-trees/) |
 
 ## Repository structure
 
@@ -53,6 +54,8 @@ whats-under-the-hood/
 ├── 05-support-vector-machines/
 │   └── index.html
 ├── p1-part-i-project/
+│   └── index.html
+├── 06-decision-trees/
 │   └── index.html
 ├── assets/
 ├── index.html
