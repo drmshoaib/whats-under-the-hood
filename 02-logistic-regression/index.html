@@ -304,7 +304,7 @@ window.MathJax = {
   <p class="eyebrow">What's Under the Hood? &middot; #02 &middot; Week 2</p>
   <h1>Lecture 2: Logistic Regression</h1>
   <div class="subtitle">Part I: Mathematical Foundations and Classical Supervised Learning</div>
-  <div class="meta">Dr. Muhammad Shoaib &middot; Applied Mathematics &amp; Data Science &middot; <a href="https://www.linkedin.com/newsletters/7510688077275648000/">LinkedIn newsletter</a> &middot; every lecture follows the same 27 sections &mdash; use the sidebar to navigate.</div>
+  <div class="meta">Dr. Muhammad Shoaib &middot; Applied Mathematics &amp; Data Science &middot; <a href="https://www.linkedin.com/newsletters/7510688077275648000/">LinkedIn newsletter</a> &middot; every lecture follows the same 27 sections; use the sidebar to navigate.</div>
 </header>
 
 <p>In <a href="../01-linear-regression/">Lecture 1</a> we built the linear predictor $\eta = x^\top\beta$ and fitted it to a continuous target. Logistic regression keeps the same linear predictor, but the target is now a <em>class label</em>: spam or not, defaulted or not, malignant or benign. A linear function ranges over all of $\mathbb{R}$, whereas a probability must lie in $[0,1]$, and logistic regression resolves the mismatch by modelling the log-odds, which are unbounded. It is the standard classifier of applied statistics and the usual baseline for more flexible classifiers. For this course it matters for a further reason: it is a single-neuron neural network with a sigmoid activation and a cross-entropy loss. Understanding it fully means meeting, in miniature, the machinery of deep learning: the sigmoid, the log-loss, the gradient and gradient descent.</p>

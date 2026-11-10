@@ -304,7 +304,7 @@ window.MathJax = {
   <p class="eyebrow">What's Under the Hood? &middot; #04 &middot; Week 4</p>
   <h1>Lecture 4: Naive Bayes</h1>
   <div class="subtitle">Part I: Mathematical Foundations and Classical Supervised Learning</div>
-  <div class="meta">Dr. Muhammad Shoaib &middot; Applied Mathematics &amp; Data Science &middot; <a href="https://www.linkedin.com/newsletters/7510688077275648000/">LinkedIn newsletter</a> &middot; every lecture follows the same 27 sections &mdash; use the sidebar to navigate.</div>
+  <div class="meta">Dr. Muhammad Shoaib &middot; Applied Mathematics &amp; Data Science &middot; <a href="https://www.linkedin.com/newsletters/7510688077275648000/">LinkedIn newsletter</a> &middot; every lecture follows the same 27 sections; use the sidebar to navigate.</div>
 </header>
 
 <p>The first three lectures were <em>discriminative</em>: linear and logistic regression model $P(y\mid x)$ or the boundary directly, and KNN reads the answer off nearby examples. Naive Bayes takes the opposite, <em>generative</em> route. It builds a probabilistic model of how each class produces a feature vector, then uses Bayes' theorem to turn that model into a class prediction. The word "naive" refers to a single simplifying assumption, that the features are conditionally independent given the class. The assumption is almost never literally true, yet the classifier works well in practice, especially for text. Understanding why a wrong assumption still gives good classifications is the main point of this lecture, and the lesson applies widely in machine learning: a model can be a poor description of reality and still be an effective decision rule.</p>

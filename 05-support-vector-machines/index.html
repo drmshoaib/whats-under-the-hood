@@ -304,24 +304,24 @@ window.MathJax = {
   <p class="eyebrow">What's Under the Hood? &middot; #05 &middot; Week 5</p>
   <h1>Lecture 5: Support Vector Machines</h1>
   <div class="subtitle">Part I: Mathematical Foundations and Classical Supervised Learning</div>
-  <div class="meta">Dr. Muhammad Shoaib &middot; Applied Mathematics &amp; Data Science &middot; <a href="https://www.linkedin.com/newsletters/7510688077275648000/">LinkedIn newsletter</a> &middot; every lecture follows the same 27 sections &mdash; use the sidebar to navigate.</div>
+  <div class="meta">Dr. Muhammad Shoaib &middot; Applied Mathematics &amp; Data Science &middot; <a href="https://www.linkedin.com/newsletters/7510688077275648000/">LinkedIn newsletter</a> &middot; every lecture follows the same 27 sections; use the sidebar to navigate.</div>
 </header>
 
-<p>Logistic regression (<a href="../02-logistic-regression/">Lecture 2</a>) draws a boundary and asks every point to contribute to a probabilistic loss. The Support Vector Machine asks a sharper, more geometric question: of all the hyperplanes that separate the classes, which one sits as <em>far as possible</em> from the nearest points of both classes? This "widest street" principle — maximum margin — turns classification into a beautiful convex optimisation problem whose solution depends only on a handful of critical points, the <em>support vectors</em>. Two ideas make SVMs a landmark in machine learning. First, maximising the margin is a form of regularisation with genuine generalisation guarantees, so SVMs often perform superbly even when features vastly outnumber samples. Second, the <em>kernel trick</em> lets an SVM draw wildly nonlinear boundaries while never leaving the comfort of a linear, convex problem — by computing inner products in a high- (even infinite-) dimensional space without ever visiting it. This lecture is mathematically the densest of Part I; we will derive the dual carefully, because it is where the support vectors and the kernel trick both emerge.</p>
+<p>Logistic regression (<a href="../02-logistic-regression/">Lecture 2</a>) draws a boundary and asks every point to contribute to a probabilistic loss. The Support Vector Machine asks a sharper, more geometric question: of all the hyperplanes that separate the classes, which one sits as <em>far as possible</em> from the nearest points of both classes? This "widest street" principle, maximum margin, turns classification into a convex optimisation problem whose solution depends only on a handful of critical points, the <em>support vectors</em>. Two ideas make SVMs a landmark in machine learning. First, maximising the margin is a form of regularisation with genuine generalisation guarantees, so SVMs often perform superbly even when features vastly outnumber samples. Second, the <em>kernel trick</em> lets an SVM draw highly nonlinear boundaries while remaining a linear, convex problem, by computing inner products in a high- (even infinite-) dimensional space without ever visiting it. This lecture is mathematically the densest of Part I; we will derive the dual carefully, because it is where the support vectors and the kernel trick both emerge.</p>
 
 <hr>
 
 <h2 id="s1">1. Motivation and Problem Setting</h2>
 
-<p><strong>The problem.</strong> Binary classification: given $\{(x_i,y_i)\}_{i=1}^n$ with $x_i\in\mathbb{R}^p$ and labels $y_i\in\{-1,+1\}$ (note the $\pm1$ convention, not $\{0,1\}$ — it makes the maths symmetric), find a decision boundary that separates the classes and generalises well to new data.</p>
+<p><strong>The problem.</strong> Binary classification: given $\{(x_i,y_i)\}_{i=1}^n$ with $x_i\in\mathbb{R}^p$ and labels $y_i\in\{-1,+1\}$ (note the $\pm1$ convention, not $\{0,1\}$; it makes the maths symmetric), find a decision boundary that separates the classes and generalises well to new data.</p>
 
-<p><strong>The key question.</strong> When data are linearly separable there are <em>infinitely many</em> separating hyperplanes. Which should we choose? Logistic regression's answer is implicit (whatever maximises likelihood); the SVM's answer is explicit and geometric: choose the hyperplane whose <em>margin</em> — the perpendicular distance to the closest training point on either side — is largest. Intuitively, a boundary that leaves the widest buffer is most robust to noise and most likely to generalise.</p>
+<p><strong>The central question.</strong> When data are linearly separable there are <em>infinitely many</em> separating hyperplanes. Which should we choose? Logistic regression's answer is implicit (whatever maximises likelihood); the SVM's answer is explicit and geometric: choose the hyperplane whose <em>margin</em> (the perpendicular distance to the closest training point on either side) is largest. Intuitively, a boundary that leaves the widest buffer is most robust to noise and most likely to generalise.</p>
 
-<p><strong>Why it was developed.</strong> Vapnik and colleagues (1963 linear version; 1992–1995 kernel and soft-margin versions) grounded the SVM in <em>statistical learning theory</em>. The margin is not an arbitrary aesthetic: VC theory shows that large-margin classifiers have low capacity (independent of the ambient dimension), so they generalise well even in high dimensions. This gave SVMs a rare combination — strong theory plus excellent empirical performance — and they dominated practical classification (text, bioinformatics, handwriting) from the late 1990s until deep learning took over on perceptual tasks around 2012.</p>
+<p><strong>Why it was developed.</strong> Vapnik and colleagues (1963 linear version; 1992–1995 kernel and soft-margin versions) grounded the SVM in <em>statistical learning theory</em>. The margin is not an arbitrary aesthetic: VC theory shows that large-margin classifiers have low capacity (independent of the ambient dimension), so they generalise well even in high dimensions. This gave SVMs a rare combination (strong theory plus excellent empirical performance), and they dominated practical classification (text, bioinformatics, handwriting) from the late 1990s until deep learning took over on perceptual tasks around 2012.</p>
 
 <p><strong>Where it made its name: text.</strong> Text classification is the application that established the method. Joachims (1998) showed linear SVMs on bag-of-words vectors outperforming the other classifiers he tested on the Reuters news-categorisation benchmark, and Pang, Lee and Vaithyanathan (2002) found the SVM the most accurate of the three methods they compared for classifying film reviews as positive or negative. Text suits the method: a vocabulary yields tens of thousands of sparse features against comparatively few labelled documents, the high-$p$, moderate-$n$ regime in which margin-based capacity control matters (§11). §6.2 works a small review classifier by hand.</p>
 
-<p><strong>Where it sits.</strong> The SVM is <strong>supervised</strong>, <strong>parametric</strong> in the linear case but effectively <strong>non-parametric</strong> when kernelised, <strong>discriminative</strong> (it models the boundary, not probabilities), and a <strong>maximum-margin</strong> / <strong>large-margin</strong> method. It is the discriminative, margin-based counterpart to logistic regression, and — via kernels — the bridge from linear models to the flexible nonlinear methods of the rest of the course. SVMs also do regression (SVR) and outlier detection (one-class SVM); we focus on classification.</p>
+<p><strong>Where it sits.</strong> The SVM is <strong>supervised</strong>, <strong>parametric</strong> in the linear case but effectively <strong>non-parametric</strong> when kernelised, <strong>discriminative</strong> (it models the boundary, not probabilities), and a <strong>maximum-margin</strong> / <strong>large-margin</strong> method. It is the discriminative, margin-based counterpart to logistic regression, and, via kernels, the bridge from linear models to the flexible nonlinear methods of the rest of the course. SVMs also do regression (SVR) and outlier detection (one-class SVM); we focus on classification.</p>
 
 <p><strong>Assumptions.</strong></p>
 <ol>
@@ -331,17 +331,17 @@ window.MathJax = {
   <li><strong>Moderate $n$:</strong> the dual solves an $n\times n$ problem, so very large datasets are challenging (§12).</li>
 </ol>
 
-<p><strong>When reasonable / unreasonable.</strong> SVMs excel in high-dimensional, small-to-medium-$n$ problems with a clear margin (text, genomics). They struggle when $n$ is very large (training cost), when classes overlap heavily and probabilities are needed, or when features are unscaled. The kernel choice is a strong modelling assumption — the wrong kernel gives a poor boundary.</p>
+<p><strong>When reasonable / unreasonable.</strong> SVMs excel in high-dimensional, small-to-medium-$n$ problems with a clear margin (text, genomics). They struggle when $n$ is very large (training cost), when classes overlap heavily and probabilities are needed, or when features are unscaled. The kernel choice is a strong modelling assumption: the wrong kernel gives a poor boundary.</p>
 
 <h2 id="s2">2. Core Intuition</h2>
 
-<p>Picture two clouds of points, red and blue, that can be separated by a line. Now imagine widening that line into a <em>street</em> — a slab with the boundary running down its centre — and pushing the kerbs outward until they touch the nearest points. The SVM chooses the orientation of the street that makes it as <em>wide</em> as possible. The points the kerbs touch are the <strong>support vectors</strong>; they alone determine the boundary. Every other point could be moved (as long as it stays off the street) without changing the solution at all. This is the SVM's defining property: the model is decided by a sparse set of critical, borderline examples.</p>
+<p>Picture two clouds of points, red and blue, that can be separated by a line. Now imagine widening that line into a <em>street</em> (a slab with the boundary running down its centre) and pushing the kerbs outward until they touch the nearest points. The SVM chooses the orientation of the street that makes it as <em>wide</em> as possible. The points the kerbs touch are the <strong>support vectors</strong>; they alone determine the boundary. Every other point could be moved (as long as it stays off the street) without changing the solution at all. This is the SVM's defining property: the model is decided by a sparse set of critical, borderline examples.</p>
 
-<p><strong>Why a wide margin generalises.</strong> A wide street means the boundary is far from the data on both sides, so small perturbations of a test point are unlikely to flip its classification. Formally, the margin controls model capacity: among all separating hyperplanes, the max-margin one has the smallest "wiggle room" to overfit. Maximising margin is therefore implicit regularisation — and it is why SVMs resist overfitting even when $p\gg n$.</p>
+<p><strong>Why a wide margin generalises.</strong> A wide street means the boundary is far from the data on both sides, so small perturbations of a test point are unlikely to flip its classification. Formally, the margin controls model capacity: among all separating hyperplanes, the max-margin one has the smallest "wiggle room" to overfit. Maximising margin is therefore implicit regularisation, and it is why SVMs resist overfitting even when $p\gg n$.</p>
 
 <p><strong>Soft margins for messy data.</strong> Real data overlap. The <em>soft-margin</em> SVM permits some points to sit inside the street, or even on the wrong side, paying a penalty proportional to how far they intrude (the <em>slack</em>). A single hyperparameter $C$ trades off street width against violations: large $C$ insists on few violations (narrow, complex boundary); small $C$ tolerates violations for a wider, smoother boundary.</p>
 
-<p><strong>The kernel trick for nonlinearity.</strong> When no straight line separates the classes, map the points into a higher-dimensional space where they <em>do</em> become linearly separable, then find the max-margin hyperplane there — which corresponds to a curved boundary back in the original space. The magic: the whole SVM depends on the data only through <em>inner products</em> $x_i^\top x_j$, and a <em>kernel</em> $K(x_i,x_j)$ computes the inner product in the mapped space directly, without ever constructing the (possibly infinite-dimensional) coordinates. You get the expressive power of a huge feature space at the cost of a simple function evaluation.</p>
+<p><strong>The kernel trick for nonlinearity.</strong> When no straight line separates the classes, map the points into a higher-dimensional space where they <em>do</em> become linearly separable, then find the max-margin hyperplane there, which corresponds to a curved boundary back in the original space. The magic: the whole SVM depends on the data only through <em>inner products</em> $x_i^\top x_j$, and a <em>kernel</em> $K(x_i,x_j)$ computes the inner product in the mapped space directly, without ever constructing the (possibly infinite-dimensional) coordinates. You get the expressive power of a huge feature space at the cost of a simple function evaluation.</p>
 
 <p><em>Tiny numerical seed.</em> One dimension: class $-1$ at $x=1$, class $+1$ at $x=3$. The max-margin boundary sits midway at $x=2$; the margin is the distance from boundary to each point, $=1$; both points are support vectors. We do a full 2D version in §6.</p>
 
@@ -355,7 +355,7 @@ window.MathJax = {
 <div class="box">
 $$ \min_{w,b}\ \tfrac12\|w\|^2 \quad\text{subject to}\quad y_i(w^\top x_i+b)\ge 1\ \ \forall i. $$
 </div>
-<p>This is a convex <em>quadratic program</em> (quadratic objective, linear constraints) — a single global optimum.</p>
+<p>This is a convex <em>quadratic program</em> (quadratic objective, linear constraints) with a single global optimum.</p>
 
 <p><strong>Soft-margin SVM (non-separable case).</strong> Introduce slack variables $\xi_i\ge0$ measuring each point's violation of the margin, and penalise them:</p>
 <div class="box">
@@ -365,13 +365,13 @@ $$ \min_{w,b,\xi}\ \tfrac12\|w\|^2 + C\sum_{i=1}^n\xi_i \quad\text{s.t.}\quad y_
 
 <p><strong>The hinge-loss / regularised form.</strong> Eliminating the slacks ($\xi_i=\max(0,1-y_i(w^\top x_i+b))$) rewrites the soft-margin SVM as an unconstrained regularised loss:</p>
 $$ \min_{w,b}\ \underbrace{\tfrac12\|w\|^2}_{\text{regulariser}}+C\sum_{i=1}^n\underbrace{\max\big(0,\,1-y_i(w^\top x_i+b)\big)}_{\text{hinge loss}}. $$
-<p>This exposes the SVM as "$\ell_2$-regularised hinge-loss minimisation," directly comparable to logistic regression's $\ell_2$-regularised log-loss (§19). The hinge loss is zero once a point is correctly classified with margin $\ge1$ — which is why non-support-vectors don't affect the solution.</p>
+<p>This exposes the SVM as "$\ell_2$-regularised hinge-loss minimisation," directly comparable to logistic regression's $\ell_2$-regularised log-loss (§19). The hinge loss is zero once a point is correctly classified with margin $\ge1$, which is why non-support-vectors don't affect the solution.</p>
 
 <p><strong>Kernels.</strong> A kernel $K(x,x')=\phi(x)^\top\phi(x')$ is an inner product in some feature space induced by a map $\phi$. Common kernels:</p>
 <ul>
   <li><strong>Linear:</strong> $K(x,x')=x^\top x'$ (no mapping).</li>
   <li><strong>Polynomial:</strong> $K(x,x')=(\gamma\,x^\top x'+r)^d$.</li>
-  <li><strong>RBF (Gaussian):</strong> $K(x,x')=\exp(-\gamma\|x-x'\|^2)$ — the default; corresponds to an <em>infinite</em>-dimensional $\phi$, and acts as a smooth similarity that decays with distance.</li>
+  <li><strong>RBF (Gaussian):</strong> $K(x,x')=\exp(-\gamma\|x-x'\|^2)$: the default; corresponds to an <em>infinite</em>-dimensional $\phi$, and acts as a smooth similarity that decays with distance.</li>
   <li><strong>Sigmoid:</strong> $K(x,x')=\tanh(\gamma\,x^\top x'+r)$.</li>
 </ul>
 <p>A valid kernel must be symmetric and positive semidefinite (Mercer's condition), guaranteeing it corresponds to a genuine inner product and keeps the problem convex.</p>
@@ -389,7 +389,7 @@ $$ \mathcal{L}(w,b,\xi,\alpha,\mu)=\tfrac12\|w\|^2+C\sum_i\xi_i-\sum_i\alpha_i\b
 $$ \frac{\partial\mathcal{L}}{\partial w}=w-\sum_i\alpha_i y_i x_i=0\ \Rightarrow\ \boxed{w=\sum_i\alpha_i y_i x_i}, $$
 $$ \frac{\partial\mathcal{L}}{\partial b}=-\sum_i\alpha_i y_i=0\ \Rightarrow\ \sum_i\alpha_i y_i=0, $$
 $$ \frac{\partial\mathcal{L}}{\partial\xi_i}=C-\alpha_i-\mu_i=0\ \Rightarrow\ \alpha_i=C-\mu_i\ \Rightarrow\ 0\le\alpha_i\le C. $$
-<p>The first boxed condition is profound: the optimal weight vector is a <em>linear combination of the training points</em>, weighted by $\alpha_i y_i$. Points with $\alpha_i=0$ contribute nothing — only the <strong>support vectors</strong> (those with $\alpha_i>0$) define $w$.</p>
+<p>The first boxed condition is profound: the optimal weight vector is a <em>linear combination of the training points</em>, weighted by $\alpha_i y_i$. Points with $\alpha_i=0$ contribute nothing: only the <strong>support vectors</strong> (those with $\alpha_i>0$) define $w$.</p>
 
 <h3>4.3 Substituting back: the dual problem</h3>
 <p>Plug $w=\sum_i\alpha_i y_i x_i$ and the constraints back into $\mathcal{L}$. The $b$ and $\xi$ terms cancel (using $\sum_i\alpha_i y_i=0$ and $\alpha_i=C-\mu_i$), and the quadratic term becomes $\tfrac12\sum_{i,j}\alpha_i\alpha_j y_i y_j x_i^\top x_j$. The result is the <strong>dual</strong>:</p>
@@ -397,7 +397,7 @@ $$ \frac{\partial\mathcal{L}}{\partial\xi_i}=C-\alpha_i-\mu_i=0\ \Rightarrow\ \a
 $$ \max_{\alpha}\ \sum_{i=1}^n\alpha_i-\tfrac12\sum_{i=1}^n\sum_{j=1}^n\alpha_i\alpha_j\,y_i y_j\,x_i^\top x_j $$
 $$ \text{subject to}\quad 0\le\alpha_i\le C,\qquad \sum_{i=1}^n\alpha_i y_i=0. $$
 </div>
-<p>Two things to notice. <strong>(1)</strong> The data appear <em>only</em> through the inner products $x_i^\top x_j$ — this is the doorway to the kernel trick: replace $x_i^\top x_j$ with $K(x_i,x_j)$ and you are implicitly doing max-margin in $\phi$-space. <strong>(2)</strong> The box constraint $0\le\alpha_i\le C$ is the soft-margin's fingerprint: $C$ caps how much any single point can influence the solution, giving robustness to outliers.</p>
+<p>Two things to notice. <strong>(1)</strong> The data appear <em>only</em> through the inner products $x_i^\top x_j$. This is the doorway to the kernel trick: replace $x_i^\top x_j$ with $K(x_i,x_j)$ and you are implicitly doing max-margin in $\phi$-space. <strong>(2)</strong> The box constraint $0\le\alpha_i\le C$ is the soft-margin's fingerprint: $C$ caps how much any single point can influence the solution, giving robustness to outliers.</p>
 
 <h3>4.4 The KKT complementary-slackness conditions and support vectors</h3>
 <p>Complementary slackness ($\alpha_i[\,y_i(w^\top x_i+b)-1+\xi_i\,]=0$ and $\mu_i\xi_i=0$) classifies every point by its multiplier:</p>
@@ -410,10 +410,10 @@ $$ \text{subject to}\quad 0\le\alpha_i\le C,\qquad \sum_{i=1}^n\alpha_i y_i=0. $
 <h3>4.5 Recovering the predictor (and the kernelised form)</h3>
 <p>Since $w=\sum_i\alpha_i y_i x_i$, the decision function is</p>
 $$ f(x)=\operatorname{sign}\Big(\sum_{i\in SV}\alpha_i y_i\,x_i^\top x+b\Big)\ \xrightarrow{\text{kernelise}}\ \operatorname{sign}\Big(\sum_{i\in SV}\alpha_i y_i\,K(x_i,x)+b\Big). $$
-<p>Prediction sums only over the support vectors. The bias $b$ is recovered from any free support vector ($0<\alpha_i&lt;C$): $b=y_i-\sum_j\alpha_j y_j K(x_j,x_i)$ (averaged over free SVs for numerical stability). Note we never needed $w$ explicitly in the kernel case — impossible anyway when $\phi$ is infinite-dimensional; everything runs through $K$.</p>
+<p>Prediction sums only over the support vectors. The bias $b$ is recovered from any free support vector ($0<\alpha_i&lt;C$): $b=y_i-\sum_j\alpha_j y_j K(x_j,x_i)$ (averaged over free SVs for numerical stability). Note we never needed $w$ explicitly in the kernel case, which is impossible anyway when $\phi$ is infinite-dimensional; everything runs through $K$.</p>
 
 <h3>4.6 Why max-margin controls capacity (sketch)</h3>
-<p>Statistical learning theory bounds generalisation error in terms of the margin $\gamma$ and the data radius $R$: for separable data the VC-style bound scales like $R^2/\gamma^2$, <em>independent of the ambient dimension $p$</em>. Widening the margin (shrinking $\|w\|$) tightens this bound. This is the rigorous version of "wide street ⇒ good generalisation," and it explains why kernelised SVMs behave well even when $\phi$ is infinite-dimensional — capacity is governed by the margin, not by the number of features.</p>
+<p>Statistical learning theory bounds generalisation error in terms of the margin $\gamma$ and the data radius $R$: for separable data the VC-style bound scales like $R^2/\gamma^2$, <em>independent of the ambient dimension $p$</em>. Widening the margin (shrinking $\|w\|$) tightens this bound. This is the rigorous version of "wide street ⇒ good generalisation," and it explains why kernelised SVMs behave well even when $\phi$ is infinite-dimensional: capacity is governed by the margin, not by the number of features.</p>
 
 <h2 id="s5">5. Algorithm</h2>
 
@@ -423,7 +423,7 @@ $$ f(x)=\operatorname{sign}\Big(\sum_{i\in SV}\alpha_i y_i\,x_i^\top x+b\Big)\ \
   2. Solve the dual QP:
         max_α  Σ_i α_i − ½ Σ_ij α_i α_j y_i y_j K_ij
         s.t.   0 ≤ α_i ≤ C,   Σ_i α_i y_i = 0
-     (in practice via SMO — Sequential Minimal Optimisation, which
+     (in practice via SMO, Sequential Minimal Optimisation, which
       optimises two α's at a time in closed form; see §9)
   3. Support vectors = {i : α_i > 0}.
   4. Compute b from any free SV (0 < α_i < C):
@@ -433,7 +433,7 @@ $$ f(x)=\operatorname{sign}\Big(\sum_{i\in SV}\alpha_i y_i\,x_i^\top x+b\Big)\ \
 PREDICTION for x:
   f(x) = sign( Σ_{i in SV} α_i y_i K(x_i, x) + b )</code></pre>
 
-<p><strong>Inputs:</strong> data, $C$, kernel and its parameters ($\gamma$, degree $d$). <strong>Initialisation:</strong> $\alpha=0$ (SMO). <strong>Stopping:</strong> when the KKT conditions are satisfied within tolerance. <strong>Outputs:</strong> dual coefficients, support vectors, bias — and thus the decision function.</p>
+<p><strong>Inputs:</strong> data, $C$, kernel and its parameters ($\gamma$, degree $d$). <strong>Initialisation:</strong> $\alpha=0$ (SMO). <strong>Stopping:</strong> when the KKT conditions are satisfied within tolerance. <strong>Outputs:</strong> dual coefficients, support vectors, bias, and thus the decision function.</p>
 
 <h2 id="s6">6. Worked Numerical Example</h2>
 
@@ -453,20 +453,20 @@ PREDICTION for x:
 
 <p>All points lie on the line $x_2=x_1$; the two closest opposite points are $(1,1)$ [+1] and $(0,0)$ [−1]. By symmetry the boundary is perpendicular to the direction joining the classes and passes midway.</p>
 
-<p><strong>Step 1 — guess the geometry.</strong> The classes are separated along the $(1,1)$ direction. The max-margin boundary is the perpendicular bisector of the segment from $(0,0)$ to $(1,1)$, i.e. it passes through the midpoint $(0.5,0.5)$ with normal $w\propto(1,1)$.</p>
+<p><strong>Step 1: guess the geometry.</strong> The classes are separated along the $(1,1)$ direction. The max-margin boundary is the perpendicular bisector of the segment from $(0,0)$ to $(1,1)$, i.e. it passes through the midpoint $(0.5,0.5)$ with normal $w\propto(1,1)$.</p>
 
-<p><strong>Step 2 — impose the canonical constraints.</strong> Let $w=(a,a)$ and require the two closest points to satisfy $y_i(w^\top x_i+b)=1$:</p>
+<p><strong>Step 2: impose the canonical constraints.</strong> Let $w=(a,a)$ and require the two closest points to satisfy $y_i(w^\top x_i+b)=1$:</p>
 $$ (+1)\big[(a,a)\cdot(1,1)+b\big]=2a+b=1,\qquad (-1)\big[(a,a)\cdot(0,0)+b\big]=-b=1. $$
 <p>From the second, $b=-1$. Substituting: $2a-1=1\Rightarrow a=1$. So $w=(1,1)$, $b=-1$.</p>
 
-<p><strong>Step 3 — check all constraints.</strong> $y_i(w^\top x_i+b)$:</p>
+<p><strong>Step 3: check all constraints.</strong> $y_i(w^\top x_i+b)$:</p>
 $$ (1,1):\ +1(1+1-1)=1\ \checkmark\quad (2,2):\ +1(2+2-1)=3\ \checkmark $$
 $$ (0,0):\ -1(0-1)=1\ \checkmark\quad (-1,-1):\ -1(-1-1-1)=3\ \checkmark $$
-<p>All $\ge1$; the two boundary points $(1,1)$ and $(0,0)$ have functional margin exactly $1$ — they are the <strong>support vectors</strong>. Points $(2,2)$ and $(−1,−1)$ have margin $3$ and are irrelevant.</p>
+<p>All $\ge1$; the two boundary points $(1,1)$ and $(0,0)$ have functional margin exactly $1$: they are the <strong>support vectors</strong>. Points $(2,2)$ and $(−1,−1)$ have margin $3$ and are irrelevant.</p>
 
-<p><strong>Step 4 — margin and boundary.</strong> Geometric margin $=1/\|w\|=1/\sqrt2\approx0.707$ each side; street width $=2/\sqrt2=\sqrt2\approx1.414$. The boundary is $x_1+x_2-1=0$, i.e. $x_2=1-x_1$ — indeed passing through $(0.5,0.5)$ with normal $(1,1)$.</p>
+<p><strong>Step 4: margin and boundary.</strong> Geometric margin $=1/\|w\|=1/\sqrt2\approx0.707$ each side; street width $=2/\sqrt2=\sqrt2\approx1.414$. The boundary is $x_1+x_2-1=0$, i.e. $x_2=1-x_1$, passing through $(0.5,0.5)$ with normal $(1,1)$.</p>
 
-<p><strong>Step 5 — dual check.</strong> With two support vectors and $\sum_i\alpha_i y_i=0$, we have $\alpha_1=\alpha_3=\alpha$ (equal by symmetry) and $w=\alpha_1 y_1 x_1+\alpha_3 y_3 x_3=\alpha(1,1)-\alpha(0,0)=\alpha(1,1)$. Matching $w=(1,1)$ gives $\alpha=1$. So $\alpha_1=\alpha_3=1$, $\alpha_2=\alpha_4=0$ — confirming only the two borderline points carry nonzero dual weight.</p>
+<p><strong>Step 5: dual check.</strong> With two support vectors and $\sum_i\alpha_i y_i=0$, we have $\alpha_1=\alpha_3=\alpha$ (equal by symmetry) and $w=\alpha_1 y_1 x_1+\alpha_3 y_3 x_3=\alpha(1,1)-\alpha(0,0)=\alpha(1,1)$. Matching $w=(1,1)$ gives $\alpha=1$. So $\alpha_1=\alpha_3=1$, $\alpha_2=\alpha_4=0$, which confirms that only the two borderline points carry nonzero dual weight.</p>
 
 <figure>
 <div class="fig-wrap">
@@ -524,16 +524,16 @@ $$ (0,0):\ -1(0-1)=1\ \checkmark\quad (-1,-1):\ -1(-1-1-1)=3\ \checkmark $$
 </tbody>
 </table>
 
-<p><strong>Step 1 — guess the support vectors.</strong> The emphatic reviews 1, 4 and 5 lie far from any plausible boundary. The candidates are the borderline reviews: the faint praise of review 2, the mixed but positive review 3, and the mixed and negative review 6. Assume all three sit on the kerbs.</p>
+<p><strong>Step 1: guess the support vectors.</strong> The emphatic reviews 1, 4 and 5 lie far from any plausible boundary. The candidates are the borderline reviews: the faint praise of review 2, the mixed but positive review 3, and the mixed and negative review 6. Assume all three sit on the kerbs.</p>
 
-<p><strong>Step 2 — impose the canonical constraints</strong> $y_i(w^\top x_i+b)=1$ on reviews 2, 3 and 6:</p>
+<p><strong>Step 2: impose the canonical constraints</strong> $y_i(w^\top x_i+b)=1$ on reviews 2, 3 and 6:</p>
 $$ w_1+b=1,\qquad 2w_1+w_2+b=1,\qquad -(w_1+w_2+b)=1. $$
 <p>Subtracting the first equation from the second gives $w_1+w_2=0$; the third then gives $b=-1$, so $w_1=2$ and $w_2=-2$. The decision function is</p>
 $$ f(x)=2x_1-2x_2-1. $$
 
-<p><strong>Step 3 — check all constraints.</strong> The values of $y_i f(x_i)$ for reviews 1–6 are $3,\,1,\,1,\,3,\,5,\,1$. All are at least 1, and reviews 2, 3 and 6 attain exactly 1.</p>
+<p><strong>Step 3: check all constraints.</strong> The values of $y_i f(x_i)$ for reviews 1–6 are $3,\,1,\,1,\,3,\,5,\,1$. All are at least 1, and reviews 2, 3 and 6 attain exactly 1.</p>
 
-<p><strong>Step 4 — dual weights.</strong> Write $w=\sum_i\alpha_i y_i x_i$ over the three candidates, with $\sum_i\alpha_i y_i=0$:</p>
+<p><strong>Step 4: dual weights.</strong> Write $w=\sum_i\alpha_i y_i x_i$ over the three candidates, with $\sum_i\alpha_i y_i=0$:</p>
 $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\alpha_6=0. $$
 <p>The second component gives $\alpha_3-\alpha_6=-2$. Substituting $\alpha_6=\alpha_2+\alpha_3$ into the first component gives $\alpha_3=2$, hence $\alpha_6=4$ and $\alpha_2=2$; reviews 1, 4 and 5 have $\alpha_i=0$. Every $\alpha_i\ge0$, so the KKT conditions of §4.4 hold and the guess in Step 1 is certified optimal. The margin is $1/\|w\|=1/\sqrt8\approx0.354$ and the street is $2/\sqrt8\approx0.707$ wide.</p>
 
@@ -590,7 +590,7 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 
 <h2 id="s7">7. Geometry and Visual Interpretation</h2>
 
-<p><strong>The margin as a street.</strong> The boundary $w^\top x+b=0$ is the centre line; the two margin hyperplanes $w^\top x+b=\pm1$ are the kerbs. The width $2/\|w\|$ is maximised by shrinking $\|w\|$. Support vectors lie exactly on the kerbs (free SVs) or inside the street (bound SVs). Everything outside the street is inert — this is the geometric meaning of sparsity in the $\alpha$'s.</p>
+<p><strong>The margin as a street.</strong> The boundary $w^\top x+b=0$ is the centre line; the two margin hyperplanes $w^\top x+b=\pm1$ are the kerbs. The width $2/\|w\|$ is maximised by shrinking $\|w\|$. Support vectors lie exactly on the kerbs (free SVs) or inside the street (bound SVs). Everything outside the street is inert: this is the geometric meaning of sparsity in the $\alpha$'s.</p>
 
 <p><strong>$w$ is perpendicular to the boundary.</strong> The weight vector is the street's normal; it points from the negative toward the positive side. The decision is just "which side of the street," and the confidence is the (unnormalised) distance $w^\top x+b$.</p>
 
@@ -651,24 +651,24 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
   </defs>
 </svg>
 </div>
-<figcaption>Left: the soft margin lets points intrude into the street (0&lt;&#958;&#8804;1) or cross to the wrong side (&#958;&gt;1), each paying a penalty C&#958;. Right: the kernel trick maps non-separable 1D data (reds surrounded by blues) via &#966;(x)=(x,x&#178;) into 2D, where a straight line separates them — a curved boundary back in the original space.</figcaption>
+<figcaption>Left: the soft margin lets points intrude into the street (0&lt;&#958;&#8804;1) or cross to the wrong side (&#958;&gt;1), each paying a penalty C&#958;. Right: the kernel trick maps non-separable 1D data (reds surrounded by blues) via &#966;(x)=(x,x&#178;) into 2D, where a straight line separates them, giving a curved boundary back in the original space.</figcaption>
 </figure>
 
 <p><strong>RBF geometry.</strong> With the RBF kernel each support vector plants a Gaussian "bump" of influence; the decision function is a weighted sum of these bumps. Small $\gamma$ → wide bumps → smooth, almost-linear boundary; large $\gamma$ → narrow bumps → the boundary wraps tightly around individual support vectors (overfitting). This is the geometric picture of the $\gamma$ hyperparameter (§10).</p>
 
 <h2 id="s8">8. Statistical Interpretation</h2>
 
-<p><strong>Margin maximisation as regularisation.</strong> The term $\tfrac12\|w\|^2$ is exactly an $\ell_2$ penalty on the weights, identical in form to ridge regression's. Minimising it maximises the margin, and — via the $R^2/\gamma^2$ capacity bound (§4.6) — controls generalisation error independently of dimension. So the SVM is not "assumption-free"; its inductive bias is "prefer the widest-margin separator," a strong and often excellent prior.</p>
+<p><strong>Margin maximisation as regularisation.</strong> The term $\tfrac12\|w\|^2$ is exactly an $\ell_2$ penalty on the weights, identical in form to ridge regression's. Minimising it maximises the margin, and, via the $R^2/\gamma^2$ capacity bound (§4.6), controls generalisation error independently of dimension. So the SVM is not "assumption-free"; its inductive bias is "prefer the widest-margin separator," a strong and often excellent prior.</p>
 
-<p><strong>Sparsity and robustness.</strong> Because the solution depends only on support vectors, the SVM is robust to changes far from the boundary — moving or deleting non-SVs does nothing. The box constraint $\alpha_i\le C$ additionally caps any single point's influence, bounding the effect of outliers.</p>
+<p><strong>Sparsity and robustness.</strong> Because the solution depends only on support vectors, the SVM is robust to changes far from the boundary: moving or deleting non-SVs does nothing. The box constraint $\alpha_i\le C$ additionally caps any single point's influence, bounding the effect of outliers.</p>
 
-<p><strong>SVMs do not output probabilities.</strong> The raw output $w^\top x+b$ is a signed distance, not a probability. To get probabilities one applies <em>Platt scaling</em> — fit a logistic function $\sigma(A f(x)+B)$ to the scores on held-out data. These are approximate and less principled than logistic regression's native probabilities; if calibrated probabilities are central, prefer logistic regression or calibrate carefully (§14).</p>
+<p><strong>SVMs do not output probabilities.</strong> The raw output $w^\top x+b$ is a signed distance, not a probability. To get probabilities one applies <em>Platt scaling</em>: fit a logistic function $\sigma(A f(x)+B)$ to the scores on held-out data. These are approximate and less principled than logistic regression's native probabilities; if calibrated probabilities are central, prefer logistic regression or calibrate carefully (§14).</p>
 
-<p><strong>Bias–variance and $C$, $\gamma$.</strong> The SVM has no closed-form estimator or standard errors — it is a predictive, not inferential, tool. Its statistical behaviour is governed by the regularisation path in $C$ (margin softness) and, for RBF, $\gamma$ (kernel bandwidth): together they set the effective capacity (§11).</p>
+<p><strong>Bias–variance and $C$, $\gamma$.</strong> The SVM has no closed-form estimator or standard errors: it is a predictive, not inferential, tool. Its statistical behaviour is governed by the regularisation path in $C$ (margin softness) and, for RBF, $\gamma$ (kernel bandwidth): together they set the effective capacity (§11).</p>
 
 <h2 id="s9">9. Training and Optimisation</h2>
 
-<p><strong>A convex QP.</strong> Both primal and dual are convex quadratic programs, so there is a unique global optimum — no local minima, unlike neural networks. This convexity is a major practical virtue: reproducible, reliable training.</p>
+<p><strong>A convex QP.</strong> Both primal and dual are convex quadratic programs, so there is a unique global optimum, with no local minima, unlike neural networks. This convexity is a major practical virtue: reproducible, reliable training.</p>
 
 <ul>
   <li><strong>Dual QP via SMO (Sequential Minimal Optimisation).</strong> The standard solver (Platt, 1998; used by LIBSVM). SMO exploits the equality constraint $\sum_i\alpha_i y_i=0$: it picks two multipliers at a time and optimises them <em>analytically</em> (a 1D problem after eliminating one via the constraint), cycling until KKT conditions hold. It avoids storing/solving the full $n\times n$ QP at once and handles the box constraints naturally.</li>
@@ -676,11 +676,11 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
   <li><strong>Stochastic gradient descent.</strong> The hinge-loss form is amenable to SGD, giving online, scalable linear SVMs (scikit-learn's <code>SGDClassifier</code> with <code>loss='hinge'</code>).</li>
 </ul>
 
-<p><strong>Convergence.</strong> Convexity guarantees convergence to the global optimum; SMO converges reliably though its speed depends on $C$, the kernel, and the working-set selection heuristic. The kernel (Gram) matrix is $n\times n$, so memory and time become the binding constraints for large $n$ (§12) — the reason kernel SVMs are usually reserved for up to tens of thousands of points.</p>
+<p><strong>Convergence.</strong> Convexity guarantees convergence to the global optimum; SMO converges reliably though its speed depends on $C$, the kernel, and the working-set selection heuristic. The kernel (Gram) matrix is $n\times n$, so memory and time become the binding constraints for large $n$ (§12), the reason kernel SVMs are usually reserved for up to tens of thousands of points.</p>
 
 <h2 id="s10">10. Hyperparameters</h2>
 
-<p><strong>$C$ — the regularisation / margin-softness parameter.</strong></p>
+<p><strong>$C$: the regularisation / margin-softness parameter.</strong></p>
 <ul>
   <li><em>Mathematically:</em> the penalty weight on slack in $\tfrac12\|w\|^2+C\sum_i\xi_i$; equivalently the inverse regularisation strength (large $C$ = weak regularisation). It also caps the dual coefficients at $\alpha_i\le C$.</li>
   <li><em>Increasing $C$:</em> penalises violations harder → narrower margin that fits training data closely → <strong>lower bias, higher variance</strong>; risks overfitting and sensitivity to outliers (they become influential bound SVs).</li>
@@ -688,9 +688,9 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
   <li><em>Cost:</em> affects the number of SVs and solver iterations. <em>Guidance:</em> tune on a log grid ($10^{-3}$–$10^{3}$) by CV, jointly with $\gamma$.</li>
 </ul>
 
-<p><strong>$\gamma$ — the RBF kernel bandwidth.</strong></p>
+<p><strong>$\gamma$: the RBF kernel bandwidth.</strong></p>
 <ul>
-  <li><em>Mathematically:</em> in $K(x,x')=e^{-\gamma\|x-x'\|^2}$, $\gamma=1/(2\sigma^2)$ sets how quickly similarity decays with distance — the "reach" of each support vector.</li>
+  <li><em>Mathematically:</em> in $K(x,x')=e^{-\gamma\|x-x'\|^2}$, $\gamma=1/(2\sigma^2)$ sets how quickly similarity decays with distance, the "reach" of each support vector.</li>
   <li><em>Increasing $\gamma$:</em> narrow bumps, each SV influences only its immediate vicinity → very flexible, wiggly boundary → <strong>lower bias, higher variance</strong>; at extreme $\gamma$ the model memorises the training set.</li>
   <li><em>Decreasing $\gamma$:</em> wide bumps, smooth boundary approaching linear → <strong>higher bias, lower variance</strong>; too small underfits.</li>
   <li><em>Guidance:</em> tune jointly with $C$ (they interact strongly); a common default is $\gamma=1/(p\cdot\operatorname{Var}(X))$ (scikit-learn's <code>'scale'</code>).</li>
@@ -698,14 +698,14 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 
 <p><strong>Kernel choice.</strong> Linear (high-dim/text, large $n$), RBF (general nonlinear default), polynomial (degree $d$ controls interaction order), sigmoid (rarely best). The single most consequential modelling decision.</p>
 
-<p><strong>Polynomial-specific:</strong> <code>degree</code> $d$ (interaction order — higher = more flexible/overfit-prone), <code>coef0</code> $r$ (trades off influence of high vs low order terms). <strong>class_weight:</strong> reweights $C$ per class to handle imbalance (effectively different $C_+$, $C_-$).</p>
+<p><strong>Polynomial-specific:</strong> <code>degree</code> $d$ (interaction order; higher = more flexible/overfit-prone), <code>coef0</code> $r$ (trades off influence of high vs low order terms). <strong>class_weight:</strong> reweights $C$ per class to handle imbalance (effectively different $C_+$, $C_-$).</p>
 
 <h2 id="s11">11. Bias–Variance Behaviour</h2>
 <ul>
   <li><strong>Underfitting (high bias):</strong> small $C$ (over-soft margin ignoring data) and/or small $\gamma$ (near-linear RBF) or a linear kernel on nonlinear data. Boundary too smooth; high train and test error.</li>
   <li><strong>Overfitting (high variance):</strong> large $C$ (hard margin chasing every point) and/or large $\gamma$ (each SV a tight bump). Boundary contorts around training points, many bound SVs, low train error but high test error. Extreme $\gamma$ effectively memorises.</li>
-  <li><strong>The $C$–$\gamma$ interaction:</strong> capacity is set by their combination, which is why they must be tuned jointly on a 2D grid — a large $C$ with a large $\gamma$ is the classic overfitting corner; small–small is the underfitting corner.</li>
-  <li><strong>High-dimensional strength:</strong> because capacity is margin-controlled, not dimension-controlled, linear SVMs generalise remarkably well when $p\gg n$ (text, genomics) — a regime where many models overfit.</li>
+  <li><strong>The $C$–$\gamma$ interaction:</strong> capacity is set by their combination, which is why they must be tuned jointly on a 2D grid: a large $C$ with a large $\gamma$ is the classic overfitting corner; small–small is the underfitting corner.</li>
+  <li><strong>High-dimensional strength:</strong> because capacity is margin-controlled, not dimension-controlled, linear SVMs generalise well when $p\gg n$ (text, genomics), a regime where many models overfit.</li>
   <li><strong>Data size:</strong> more data reduces variance and shrinks the margin uncertainty; but training cost grows steeply for kernel SVMs (§12), capping the usable $n$.</li>
 </ul>
 
@@ -713,56 +713,56 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 
 <p>Let $n$ = samples, $p$ = features, $n_{sv}$ = support vectors.</p>
 <ul>
-  <li><strong>Kernel SVM training:</strong> roughly $O(n^2 p)$ to $O(n^3)$ depending on $C$ and solver — the $n\times n$ Gram matrix dominates. This <em>super-linear scaling in $n$</em> is the SVM's central limitation; kernel SVMs are practical up to ~$10^4$–$10^5$ samples.</li>
-  <li><strong>Kernel SVM memory:</strong> $O(n^2)$ for the Gram matrix (or on-the-fly kernel caching) — often the binding constraint.</li>
-  <li><strong>Kernel SVM prediction:</strong> $O(n_{sv}\,p)$ per point — must evaluate the kernel against every support vector. Slow if the solution is not sparse (many SVs, e.g. heavy class overlap or large $C$).</li>
-  <li><strong>Linear SVM (primal/LIBLINEAR):</strong> $O(np)$ training, $O(p)$ prediction — scales to millions of samples/features. Always prefer the linear SVM's dedicated solvers over a linear kernel in the kernel solver.</li>
+  <li><strong>Kernel SVM training:</strong> roughly $O(n^2 p)$ to $O(n^3)$ depending on $C$ and solver; the $n\times n$ Gram matrix dominates. This <em>super-linear scaling in $n$</em> is the SVM's central limitation; kernel SVMs are practical up to ~$10^4$–$10^5$ samples.</li>
+  <li><strong>Kernel SVM memory:</strong> $O(n^2)$ for the Gram matrix (or on-the-fly kernel caching), often the binding constraint.</li>
+  <li><strong>Kernel SVM prediction:</strong> $O(n_{sv}\,p)$ per point, since it must evaluate the kernel against every support vector. Slow if the solution is not sparse (many SVs, e.g. heavy class overlap or large $C$).</li>
+  <li><strong>Linear SVM (primal/LIBLINEAR):</strong> $O(np)$ training, $O(p)$ prediction; scales to millions of samples/features. Always prefer the linear SVM's dedicated solvers over a linear kernel in the kernel solver.</li>
 </ul>
 <p><strong>Scalability consequences:</strong> use linear SVMs (or SGD hinge loss) for large or high-dimensional data; reserve kernel SVMs for moderate $n$ where nonlinearity matters. For very large nonlinear problems, approximate kernels (random Fourier features, Nyström) recover kernel-like power at linear cost.</p>
 
 <h2 id="s13">13. Data Preparation</h2>
 <ul>
-  <li><strong>Feature scaling — essential.</strong> Margins and RBF kernels depend on distances/inner products, so an unscaled large-range feature dominates. Standardise (z-score) or min–max <em>before</em> fitting; this is as critical as for KNN (<a href="../03-k-nearest-neighbours/">Lecture 3</a>) and changes the answer, not just the numerics.</li>
+  <li><strong>Feature scaling: essential.</strong> Margins and RBF kernels depend on distances/inner products, so an unscaled large-range feature dominates. Standardise (z-score) or min–max <em>before</em> fitting; this is as critical as for KNN (<a href="../03-k-nearest-neighbours/">Lecture 3</a>) and changes the answer as well as the numerics.</li>
   <li><strong>Categorical variables:</strong> one-hot encode; consider that RBF distances on one-hot vectors behave discretely.</li>
-  <li><strong>Outliers:</strong> the soft margin and the $\alpha_i\le C$ cap give some robustness, but large $C$ makes outliers influential bound SVs — inspect and consider robust preprocessing or smaller $C$.</li>
+  <li><strong>Outliers:</strong> the soft margin and the $\alpha_i\le C$ cap give some robustness, but large $C$ makes outliers influential bound SVs; inspect and consider robust preprocessing or smaller $C$.</li>
   <li><strong>Class imbalance:</strong> use <code>class_weight='balanced'</code> to apply a larger effective $C$ to the minority class; accuracy alone is misleading (§14).</li>
-  <li><strong>Missing values:</strong> impute first — kernels need complete vectors.</li>
+  <li><strong>Missing values:</strong> impute first: kernels need complete vectors.</li>
   <li><strong>Dimensionality:</strong> linear SVMs handle huge sparse feature spaces natively (text/TF-IDF); for kernel SVMs, very high $p$ can be fine but very large $n$ is the problem.</li>
   <li><strong>Probability needs:</strong> if you need probabilities, enable Platt scaling (<code>probability=True</code>), but budget extra training time (internal CV).</li>
 </ul>
 
 <h2 id="s14">14. Evaluation</h2>
 <ul>
-  <li><strong>Accuracy, precision, recall, F1</strong> — standard classification metrics; F1/PR under imbalance.</li>
-  <li><strong>ROC-AUC / PR-AUC</strong> — use the signed decision function $f(x)=\sum\alpha_i y_i K(x_i,x)+b$ as the ranking score (well-suited to AUC even though it isn't a probability).</li>
-  <li><strong>Number and fraction of support vectors</strong> — an SVM-specific diagnostic doubling as a complexity/overfitting signal: a very high SV fraction warns of overfitting or a poorly chosen kernel/$C$ (§16).</li>
-  <li><strong>Calibration / log-loss</strong> — only meaningful <em>after</em> Platt/isotonic calibration, since raw SVM outputs are uncalibrated distances. Treat the raw margin scores as rankings, not probabilities.</li>
+  <li><strong>Accuracy, precision, recall, F1</strong>: standard classification metrics; F1/PR under imbalance.</li>
+  <li><strong>ROC-AUC / PR-AUC</strong>: use the signed decision function $f(x)=\sum\alpha_i y_i K(x_i,x)+b$ as the ranking score (well-suited to AUC even though it isn't a probability).</li>
+  <li><strong>Number and fraction of support vectors</strong>: an SVM-specific diagnostic doubling as a complexity/overfitting signal: a very high SV fraction warns of overfitting or a poorly chosen kernel/$C$ (§16).</li>
+  <li><strong>Calibration / log-loss</strong>: only meaningful <em>after</em> Platt/isotonic calibration, since raw SVM outputs are uncalibrated distances. Treat the raw margin scores as rankings, not probabilities.</li>
 </ul>
 <p><strong>Why metrics mislead:</strong> reporting log-loss on uncalibrated SVM scores is meaningless; accuracy under imbalance flatters the majority class; and a great training accuracy with a huge SV fraction signals memorisation, not learning.</p>
 
 <h2 id="s15">15. Validation Strategy</h2>
 <ul>
-  <li><strong>Stratified $k$-fold CV</strong> — the default; used for the crucial <em>joint</em> grid search over $(C,\gamma)$.</li>
-  <li><strong>Nested CV</strong> — important here because the $(C,\gamma)$ grid search is easy to overfit to the validation set; the outer loop gives an honest error estimate.</li>
+  <li><strong>Stratified $k$-fold CV</strong>: the default; used for the <em>joint</em> grid search over $(C,\gamma)$.</li>
+  <li><strong>Nested CV</strong>: important here because the $(C,\gamma)$ grid search is easy to overfit to the validation set; the outer loop gives an honest error estimate.</li>
   <li><strong>Grouped / time-series CV</strong> as appropriate to the data structure.</li>
 </ul>
 <p><strong>Leakage risks:</strong> fit the scaler <em>inside</em> each fold (SVMs are scale-sensitive, so leaking the scaler is especially damaging). If using Platt scaling, its internal calibration must also respect the fold structure. Never select $(C,\gamma)$ on the test set.</p>
 
 <h2 id="s16">16. Diagnostics</h2>
 <ul>
-  <li><strong>$(C,\gamma)$ validation heatmap</strong> — the primary tuning diagnostic; plot CV accuracy over the log-grid to locate the sweet spot and see the underfit/overfit corners directly.</li>
-  <li><strong>Support-vector count/fraction</strong> — too many SVs (approaching $n$) signals overfitting, over-large $\gamma$, or heavy overlap; too few may indicate an over-smooth fit.</li>
-  <li><strong>Decision-boundary plot (2D)</strong> — visualise how $C$ and $\gamma$ reshape the boundary; the clearest way to see over/underfitting.</li>
-  <li><strong>Confusion matrix / ROC curve</strong> — as for any classifier.</li>
-  <li><strong>Margin-distribution plot</strong> — histogram of $y_i f(x_i)$; many points near or below the margin indicates a hard problem or poor settings.</li>
-  <li><strong>Calibration plot</strong> — if using probabilities, verify Platt/isotonic calibration actually improved reliability.</li>
-  <li><strong>Learning curve</strong> — train vs validation error against $n$ to distinguish bias from variance.</li>
+  <li><strong>$(C,\gamma)$ validation heatmap</strong>: the primary tuning diagnostic; plot CV accuracy over the log-grid to locate the sweet spot and see the underfit/overfit corners directly.</li>
+  <li><strong>Support-vector count/fraction</strong>: too many SVs (approaching $n$) signals overfitting, over-large $\gamma$, or heavy overlap; too few may indicate an over-smooth fit.</li>
+  <li><strong>Decision-boundary plot (2D)</strong>: visualise how $C$ and $\gamma$ reshape the boundary; the clearest way to see over/underfitting.</li>
+  <li><strong>Confusion matrix / ROC curve</strong>: as for any classifier.</li>
+  <li><strong>Margin-distribution plot</strong>: histogram of $y_i f(x_i)$; many points near or below the margin indicates a hard problem or poor settings.</li>
+  <li><strong>Calibration plot</strong>: if using probabilities, verify Platt/isotonic calibration actually improved reliability.</li>
+  <li><strong>Learning curve</strong>: train vs validation error against $n$ to distinguish bias from variance.</li>
 </ul>
 
 <h2 id="s17">17. Strengths</h2>
 <ul>
-  <li><strong>Excellent generalisation, especially when $p\gg n$.</strong> Margin-based capacity control (not dimension-based) makes SVMs strong in high dimensions with limited data — their classic home (text, genomics).</li>
-  <li><strong>Convex, globally optimal training.</strong> A unique solution, reproducible and reliable — no local-minima lottery.</li>
+  <li><strong>Excellent generalisation, especially when $p\gg n$.</strong> Margin-based capacity control (not dimension-based) makes SVMs strong in high dimensions with limited data, their classic home (text, genomics).</li>
+  <li><strong>Convex, globally optimal training.</strong> A unique solution, reproducible and reliable, with no local minima.</li>
   <li><strong>Nonlinearity via kernels without leaving a linear problem.</strong> The kernel trick delivers rich, curved boundaries (even infinite-dimensional feature spaces) at the cost of a kernel evaluation, all within a convex QP.</li>
   <li><strong>Sparse solution.</strong> Only support vectors matter, so the model is compact and robust to distant points; prediction touches only SVs.</li>
   <li><strong>Robust to outliers (soft margin + $\alpha\le C$).</strong> The box constraint caps any point's influence.</li>
@@ -775,7 +775,7 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
   <li><strong>Poor scaling to large $n$.</strong> $O(n^2)$–$O(n^3)$ training and $O(n^2)$ memory make kernel SVMs impractical beyond ~$10^5$ points. <em>Example:</em> a million-row dataset with an RBF kernel is infeasible; you must switch to linear SVMs or approximate kernels.</li>
   <li><strong>No native probabilities.</strong> Outputs are signed distances; probabilities require Platt scaling, which is approximate and adds cost. <em>Example:</em> feeding raw SVM scores into an expected-cost decision without calibration gives wrong risk estimates.</li>
   <li><strong>Sensitive to $C$, $\gamma$, and kernel choice.</strong> Performance swings widely with hyperparameters; requires careful joint tuning. Bad $\gamma$ silently over- or under-fits.</li>
-  <li><strong>Scale-sensitive.</strong> Unscaled features wreck the margin/kernel — an easily-missed bug.</li>
+  <li><strong>Scale-sensitive.</strong> Unscaled features distort the margin/kernel, an easily missed bug.</li>
   <li><strong>Slow prediction with many SVs.</strong> If the solution isn't sparse (overlap, large $C$), inference cost $O(n_{sv}p)$ balloons.</li>
   <li><strong>Struggles with heavy class overlap.</strong> When there is no real margin, the SVM's advantage evaporates and it may underperform simpler probabilistic models.</li>
   <li><strong>Less interpretable when kernelised.</strong> A linear SVM has weights; an RBF SVM's decision is an opaque sum of kernel bumps.</li>
@@ -799,7 +799,7 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 </tbody>
 </table>
 
-<p><strong>SVM vs Logistic Regression (the key comparison).</strong> Both are linear, $\ell_2$-regularised, convex discriminative classifiers differing only in loss: <em>hinge</em> vs <em>log</em>. The hinge loss is exactly zero for well-classified points (margin $\ge1$), producing sparsity (support vectors) and focusing on the boundary; the log loss is never quite zero, so every point contributes and probabilities emerge. Practically: prefer logistic regression when you need calibrated probabilities or very large $n$; prefer SVM when you want maximum-margin robustness, especially with kernels for nonlinearity in moderate $n$. On separable-ish data their boundaries are often similar.</p>
+<p><strong>SVM vs Logistic Regression (the main comparison).</strong> Both are linear, $\ell_2$-regularised, convex discriminative classifiers differing only in loss: <em>hinge</em> vs <em>log</em>. The hinge loss is exactly zero for well-classified points (margin $\ge1$), producing sparsity (support vectors) and focusing on the boundary; the log loss is never quite zero, so every point contributes and probabilities emerge. Practically: prefer logistic regression when you need calibrated probabilities or very large $n$; prefer SVM when you want maximum-margin robustness, especially with kernels for nonlinearity in moderate $n$. On separable-ish data their boundaries are often similar.</p>
 
 <p><strong>SVM vs KNN (<a href="../03-k-nearest-neighbours/">Lecture 3</a>).</strong> Both can be nonlinear and both hinge on distances/inner products (KNN explicitly, kernel SVM implicitly). But the SVM trains a compact, global max-margin model (fast, sparse prediction, better in high dimensions), while KNN is lazy, local, and collapses under the curse of dimensionality. The RBF SVM can be seen as a smarter, regularised, learned-weight cousin of distance-weighted KNN.</p>
 
@@ -809,14 +809,14 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 
 <p><strong>Use an SVM when:</strong></p>
 <ul>
-  <li>You have <strong>high-dimensional</strong> data with <strong>small-to-medium $n$</strong> (text/TF-IDF, genomics, images with engineered features) — margin control shines.</li>
+  <li>You have <strong>high-dimensional</strong> data with <strong>small-to-medium $n$</strong> (text/TF-IDF, genomics, images with engineered features), where margin control works well.</li>
   <li>There is a <strong>clear margin</strong> / the classes are reasonably separable (possibly after a kernel map).</li>
   <li>You want a <strong>nonlinear</strong> boundary but a <strong>convex, reproducible</strong> optimisation (RBF/poly kernels).</li>
   <li>You need a <strong>compact model</strong> with sparse support and good out-of-the-box generalisation.</li>
   <li>You can <strong>scale features</strong> and afford to <strong>tune $C,\gamma$</strong>.</li>
 </ul>
 
-<p><strong>Prefer the linear SVM specifically when:</strong> $n$ and $p$ are both large (text) — use LIBLINEAR/SGD hinge loss.</p>
+<p><strong>Prefer the linear SVM specifically when:</strong> $n$ and $p$ are both large (text): use LIBLINEAR/SGD hinge loss.</p>
 
 <p><strong>Avoid (or replace) SVMs when:</strong></p>
 <ul>
@@ -829,7 +829,7 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 
 <h2 id="s21">21. Python Implementation From Scratch</h2>
 
-<p>We implement a soft-margin kernel SVM by projected gradient ascent on the dual — enough to expose the mechanics (Gram matrix, dual coefficients, support vectors, kernelised prediction). Production code uses SMO, but this is clearer.</p>
+<p>We implement a soft-margin kernel SVM by projected gradient ascent on the dual, enough to expose the mechanics (Gram matrix, dual coefficients, support vectors, kernelised prediction). Production code uses SMO, but this is clearer.</p>
 
 <pre><code>import numpy as np
 
@@ -900,7 +900,7 @@ print("preds:", model.predict(X))          # [ 1  1 -1 -1]</code></pre>
   <li><code>_K</code> builds the kernel matrix $K_{ij}=K(x_i,x_j)$ (§3); the RBF uses the $\|a-b\|^2$ expansion for speed.</li>
   <li><code>Q = (y y^\top)\odot K</code> and <code>grad = 1 - Qα</code> are the dual objective's gradient (§4.3).</li>
   <li><code>np.clip(alpha,0,C)</code> enforces the box constraint $0\le\alpha_i\le C$; the projection step enforces $\sum_i\alpha_i y_i=0$ (§4.3).</li>
-  <li><code>decision_function</code> is the kernelised predictor $\sum_i\alpha_i y_i K(x_i,x)+b$ (§4.5) — note $w$ is never formed.</li>
+  <li><code>decision_function</code> is the kernelised predictor $\sum_i\alpha_i y_i K(x_i,x)+b$ (§4.5); note $w$ is never formed.</li>
 </ul>
 
 <h2 id="s22">22. Production Python Implementation</h2>
@@ -936,7 +936,7 @@ print("ROC-AUC:", roc_auc_score(y_test, scores))
 print("n support vectors:", best.named_steps["svc"].n_support_)
 
 # ---- Large / high-dimensional (e.g. text): the LINEAR SVM scales far better ----
-# Use LinearSVC (LIBLINEAR) or SGDClassifier(loss='hinge') — O(np), not O(n²).
+# Use LinearSVC (LIBLINEAR) or SGDClassifier(loss='hinge'): O(np), not O(n²).
 lin = Pipeline([("scale", StandardScaler(with_mean=False)),   # sparse-safe
                 ("svc",   LinearSVC(C=1.0, class_weight="balanced"))])
 lin.fit(X_train_text, y_train)
@@ -953,22 +953,22 @@ proba = prob_svc.predict_proba(X_test_scaled)[:, 1]   # calibrated via Platt</co
 
 <p><strong><code>sklearn.svm.SVC</code></strong></p>
 <ul>
-  <li><code>C</code> — the slack penalty in $\tfrac12\|w\|^2+C\sum_i\xi_i$ and the dual box cap $\alpha_i\le C$ (§3, §4). Large $C$ → hard margin, low bias/high variance; small $C$ → soft margin, high bias/low variance (§10).</li>
-  <li><code>kernel</code> — chooses $K$: <code>'linear'</code> ($x^\top x'$), <code>'rbf'</code> ($e^{-\gamma\|x-x'\|^2}$), <code>'poly'</code> ($(\gamma x^\top x'+r)^d$), <code>'sigmoid'</code>. Sets the implicit feature map $\phi$ (§3).</li>
-  <li><code>gamma</code> — the RBF/poly $\gamma$: kernel bandwidth = reach of each SV (§10). <code>'scale'</code> = $1/(p\cdot\operatorname{Var}(X))$, <code>'auto'</code> = $1/p$. Large $\gamma$ → wiggly/overfit, small $\gamma$ → smooth/underfit.</li>
-  <li><code>degree</code> (poly) — the polynomial order $d$ = highest interaction order captured; <code>coef0</code> = $r$, balancing high- vs low-order terms.</li>
-  <li><code>class_weight</code> — multiplies $C$ per class ($C_c=w_c C$); <code>'balanced'</code> up-weights the minority class's slack penalty (§13).</li>
-  <li><code>probability</code> — if <code>True</code>, fits Platt scaling $\sigma(Af+B)$ via internal CV to turn scores into probabilities (§8); otherwise only <code>decision_function</code> (the signed distance) is available.</li>
-  <li><code>tol</code>, <code>max_iter</code> — SMO convergence tolerance and cap (§9); numerical, not statistical.</li>
-  <li><code>shrinking</code> — a solver heuristic that speeds SMO by temporarily removing inactive variables; affects speed, not the solution.</li>
+  <li><code>C</code>: the slack penalty in $\tfrac12\|w\|^2+C\sum_i\xi_i$ and the dual box cap $\alpha_i\le C$ (§3, §4). Large $C$ → hard margin, low bias/high variance; small $C$ → soft margin, high bias/low variance (§10).</li>
+  <li><code>kernel</code>: chooses $K$: <code>'linear'</code> ($x^\top x'$), <code>'rbf'</code> ($e^{-\gamma\|x-x'\|^2}$), <code>'poly'</code> ($(\gamma x^\top x'+r)^d$), <code>'sigmoid'</code>. Sets the implicit feature map $\phi$ (§3).</li>
+  <li><code>gamma</code>: the RBF/poly $\gamma$: kernel bandwidth = reach of each SV (§10). <code>'scale'</code> = $1/(p\cdot\operatorname{Var}(X))$, <code>'auto'</code> = $1/p$. Large $\gamma$ → wiggly/overfit, small $\gamma$ → smooth/underfit.</li>
+  <li><code>degree</code> (poly): the polynomial order $d$ = highest interaction order captured; <code>coef0</code> = $r$, balancing high- vs low-order terms.</li>
+  <li><code>class_weight</code>: multiplies $C$ per class ($C_c=w_c C$); <code>'balanced'</code> up-weights the minority class's slack penalty (§13).</li>
+  <li><code>probability</code>: if <code>True</code>, fits Platt scaling $\sigma(Af+B)$ via internal CV to turn scores into probabilities (§8); otherwise only <code>decision_function</code> (the signed distance) is available.</li>
+  <li><code>tol</code>, <code>max_iter</code>: SMO convergence tolerance and cap (§9); numerical, not statistical.</li>
+  <li><code>shrinking</code>: a solver heuristic that speeds SMO by temporarily removing inactive variables; affects speed, not the solution.</li>
 </ul>
 
 <p><strong><code>sklearn.svm.LinearSVC</code></strong></p>
 <ul>
-  <li><code>C</code> — same regularisation role; solved in the primal by LIBLINEAR (§9, §12).</li>
-  <li><code>loss</code> — <code>'hinge'</code> (standard SVM) or <code>'squared_hinge'</code> (smoother, differentiable variant).</li>
-  <li><code>penalty</code> — <code>'l2'</code> (default) or <code>'l1'</code> (sparse weights, feature selection).</li>
-  <li><code>dual</code> — solve the dual (<code>True</code>, good when $n&lt;p$) or primal (<code>False</code>, good when $n>p$); same solution, different efficiency.</li>
+  <li><code>C</code>: same regularisation role; solved in the primal by LIBLINEAR (§9, §12).</li>
+  <li><code>loss</code>: <code>'hinge'</code> (standard SVM) or <code>'squared_hinge'</code> (smoother, differentiable variant).</li>
+  <li><code>penalty</code>: <code>'l2'</code> (default) or <code>'l1'</code> (sparse weights, feature selection).</li>
+  <li><code>dual</code>: solve the dual (<code>True</code>, good when $n&lt;p$) or primal (<code>False</code>, good when $n>p$); same solution, different efficiency.</li>
 </ul>
 
 <h2 id="s24">24. Common Interview Questions</h2>
@@ -988,23 +988,23 @@ Since the SVM uses data only through inner products, replace $x_i^\top x_j$ with
 <p><strong>5. What do $C$ and $\gamma$ control, and how do they interact?</strong><br>
 $C$ = penalty on margin violations (large $C$ → hard margin, overfit; small → soft, underfit). $\gamma$ = RBF bandwidth (large → wiggly/overfit; small → smooth/underfit). They jointly set capacity, so tune together on a 2D grid; the large-$C$/large-$\gamma$ corner is the classic overfit.</p>
 
-<p><strong>6. Hinge loss vs log loss — how do SVM and logistic regression differ?</strong><br>
+<p><strong>6. Hinge loss vs log loss: how do SVM and logistic regression differ?</strong><br>
 Both are $\ell_2$-regularised linear classifiers; SVM uses hinge $\max(0,1-yf)$ (zero for well-classified points → sparsity/support vectors, no probabilities), logistic uses log-loss (all points contribute → calibrated probabilities, no sparsity).</p>
 
 <p><strong>7. Why must you scale features for an SVM?</strong><br>
-The margin and RBF kernel depend on distances/inner products; an unscaled large-range feature dominates them, distorting the boundary. Standardising is essential and changes the result, not just numerics.</p>
+The margin and RBF kernel depend on distances/inner products; an unscaled large-range feature dominates them, distorting the boundary. Standardising is essential and changes the result as well as the numerics.</p>
 
 <p><strong>8. Why don't SVMs give probabilities, and how do you get them?</strong><br>
-The output $w^\top x+b$ is a signed distance, not a probability. Platt scaling fits a logistic $\sigma(Af+B)$ to the scores on held-out data; it's approximate — for principled probabilities prefer logistic regression.</p>
+The output $w^\top x+b$ is a signed distance, not a probability. Platt scaling fits a logistic $\sigma(Af+B)$ to the scores on held-out data; it's approximate; for principled probabilities prefer logistic regression.</p>
 
 <p><strong>9. How does an SVM scale, and what do you do for large data?</strong><br>
-Kernel SVM training is $O(n^2)$–$O(n^3)$ with $O(n^2)$ memory (the Gram matrix) — impractical beyond ~$10^5$ points. For large data use linear SVMs (LIBLINEAR, $O(np)$), SGD hinge loss, or approximate kernels (random Fourier features/Nyström).</p>
+Kernel SVM training is $O(n^2)$–$O(n^3)$ with $O(n^2)$ memory (the Gram matrix), impractical beyond ~$10^5$ points. For large data use linear SVMs (LIBLINEAR, $O(np)$), SGD hinge loss, or approximate kernels (random Fourier features/Nyström).</p>
 
 <p><strong>10. When would you choose an SVM over gradient boosting?</strong><br>
 For high-dimensional, small-to-medium-$n$, dense/continuous data with a clear margin (text with TF-IDF, genomics) where margin control generalises well. Choose GBM for large mixed-type tabular data (no scaling needed, handles interactions, scales better).</p>
 
 <p><strong>11. (Debugging) Your RBF SVM gets ~100% train accuracy but poor test accuracy and nearly every point is a support vector. What's wrong?</strong><br>
-$\gamma$ (and/or $C$) is far too large — each SV is a tight bump memorising the training set. Decrease $\gamma$ and/or $C$, and verify features are scaled; a near-100% SV fraction is the overfitting fingerprint.</p>
+$\gamma$ (and/or $C$) is far too large: each SV is a tight bump memorising the training set. Decrease $\gamma$ and/or $C$, and verify features are scaled; a near-100% SV fraction is the overfitting fingerprint.</p>
 
 <p><strong>12. Is the SVM solution unique? Why?</strong><br>
 The primal/dual are convex QPs, so the optimal $w$ (and the objective value) is unique. The dual $\alpha$ can be non-unique if support vectors are linearly dependent, but the resulting classifier is the same.</p>
@@ -1012,10 +1012,10 @@ The primal/dual are convex QPs, so the optimal $w$ (and the objective value) is 
 <h2 id="s25">25. Common Misconceptions</h2>
 <ol>
   <li><strong>"SVMs output probabilities."</strong> They output signed distances; probabilities require post-hoc Platt/isotonic calibration and are approximate.</li>
-  <li><strong>"The kernel trick maps data to high dimensions explicitly."</strong> It never computes the mapping $\phi$; it computes only inner products $K(x,x')$ in that space — which is why an infinite-dimensional RBF space is usable.</li>
+  <li><strong>"The kernel trick maps data to high dimensions explicitly."</strong> It never computes the mapping $\phi$; it computes only inner products $K(x,x')$ in that space, which is why an infinite-dimensional RBF space is usable.</li>
   <li><strong>"Bigger $C$ always means better fit."</strong> Large $C$ hardens the margin and overfits (and makes outliers influential); the best $C$ is an intermediate value chosen by CV.</li>
-  <li><strong>"All training points matter."</strong> Only support vectors do; non-SVs can be moved or deleted (while staying off the street) without changing the model — the source of the SVM's sparsity.</li>
-  <li><strong>"SVMs don't need feature scaling."</strong> They critically do — margins and kernels are distance/inner-product based, so unscaled features silently ruin the fit.</li>
+  <li><strong>"All training points matter."</strong> Only support vectors do; non-SVs can be moved or deleted (while staying off the street) without changing the model, the source of the SVM's sparsity.</li>
+  <li><strong>"SVMs don't need feature scaling."</strong> They do: margins and kernels are distance/inner-product based, so unscaled features silently ruin the fit.</li>
   <li><strong>"SVMs are always the best classifier."</strong> They shine in specific regimes (high-$p$, moderate-$n$, clear margin); for large-$n$ tabular data, gradient boosting usually wins, and they cost more to tune and scale.</li>
 </ol>
 
@@ -1063,7 +1063,7 @@ The primal/dual are convex QPs, so the optimal $w$ (and the objective value) is 
 <h3>Level 2</h3>
 <ol>
   <li>$\mathcal{L}=\tfrac12\|w\|^2-\sum_i\alpha_i[y_i(w^\top x_i+b)-1]$; $\partial_w\mathcal{L}=w-\sum_i\alpha_i y_i x_i=0$ and $\partial_b\mathcal{L}=-\sum_i\alpha_i y_i=0$; substituting gives $\max_\alpha\sum_i\alpha_i-\tfrac12\sum_{ij}\alpha_i\alpha_j y_iy_j x_i^\top x_j$ with $\alpha_i\ge0,\sum_i\alpha_i y_i=0$.</li>
-  <li>The margin hyperplanes are $w^\top x+b=\pm1$; the distance between them is $2/\|w\|$, so each side is $1/\|w\|$ — the geometric margin. The closest points, with functional margin 1, lie exactly at this distance.</li>
+  <li>The margin hyperplanes are $w^\top x+b=\pm1$; the distance between them is $2/\|w\|$, so each side is $1/\|w\|$, the geometric margin. The closest points, with functional margin 1, lie exactly at this distance.</li>
   <li>The constraint $y_i(w^\top x_i+b)\ge1-\xi_i$ with $\xi_i\ge0$ and minimised $\xi$ forces $\xi_i=\max(0,1-y_i(w^\top x_i+b))$; substituting into $\tfrac12\|w\|^2+C\sum_i\xi_i$ gives the hinge form.</li>
   <li>$\sum_i\alpha_i y_i=1\cdot1+1\cdot(-1)=0$ ✓; $0\le\alpha_i\le C$ ✓; $w=\alpha_1 y_1 x_1+\alpha_3 y_3 x_3=(1)(1)(1,1)+(1)(-1)(0,0)=(1,1)$ ✓, matching §6.</li>
   <li>$e^{-\gamma\|x-x'\|^2}=e^{-\gamma\|x\|^2}e^{-\gamma\|x'\|^2}e^{2\gamma x^\top x'}$; expanding $e^{2\gamma x^\top x'}=\sum_{k=0}^\infty\frac{(2\gamma)^k}{k!}(x^\top x')^k$ gives an infinite sum of polynomial kernels, i.e. an infinite-dimensional feature map.</li>
@@ -1075,7 +1075,7 @@ The primal/dual are convex QPs, so the optimal $w$ (and the objective value) is 
   <li>The from-scratch dual recovers $\alpha\approx[1,0,1,0]$ (up to the optimiser tolerance) and the same two support vectors and boundary as scikit-learn's <code>SVC(kernel='linear', C=large)</code>.</li>
   <li>The boundary is smooth/near-linear at small $\gamma$/$C$ (underfit corner) and highly contorted, islanding around points, at large $\gamma$/$C$ (overfit corner); a mid-grid region gives the best CV accuracy.</li>
   <li>The linear SVM typically trains far faster and matches or beats the RBF SVM on high-dimensional TF-IDF text (which is often linearly separable), usually with more support vectors for RBF and little accuracy gain.</li>
-  <li>Without scaling, one large-range feature dominates the RBF distance and accuracy collapses; with <code>StandardScaler</code> it recovers dramatically — often the single biggest lever.</li>
+  <li>Without scaling, one large-range feature dominates the RBF distance and accuracy collapses; with <code>StandardScaler</code> it recovers; scaling is often the single biggest lever.</li>
   <li>Platt-scaled SVM probabilities move toward the calibration diagonal and yield log-loss comparable to (often slightly worse than) logistic regression, which is natively calibrated.</li>
 </ol>
 
@@ -1091,11 +1091,11 @@ The primal/dual are convex QPs, so the optimal $w$ (and the objective value) is 
 <tr><td><strong>Predictor</strong></td><td>$\operatorname{sign}(\sum_{i\in SV}\alpha_i y_i K(x_i,x)+b)$</td></tr>
 <tr><td><strong>Key assumptions</strong></td><td>A meaningful margin/kernel; scaled features; moderate $n$</td></tr>
 <tr><td><strong>Hyperparameters</strong></td><td>$C$, kernel, $\gamma$ (RBF), degree/coef0 (poly), class_weight</td></tr>
-<tr><td><strong>Scaling required?</strong></td><td>Yes — critical (distance/inner-product based)</td></tr>
-<tr><td><strong>Handles nonlinearities?</strong></td><td>Yes — via kernels (RBF/poly)</td></tr>
+<tr><td><strong>Scaling required?</strong></td><td>Yes: critical (distance/inner-product based)</td></tr>
+<tr><td><strong>Handles nonlinearities?</strong></td><td>Yes, via kernels (RBF/poly)</td></tr>
 <tr><td><strong>Handles categoricals?</strong></td><td>Via encoding (no native support)</td></tr>
 <tr><td><strong>Interpretable?</strong></td><td>Linear: weights; kernel: low (sum of SV bumps)</td></tr>
-<tr><td><strong>Probabilities?</strong></td><td>No — Platt scaling add-on (approximate)</td></tr>
+<tr><td><strong>Probabilities?</strong></td><td>No: Platt scaling add-on (approximate)</td></tr>
 <tr><td><strong>Training cost</strong></td><td>Kernel: $O(n^2)$–$O(n^3)$, $O(n^2)$ memory; Linear: $O(np)$</td></tr>
 <tr><td><strong>Prediction cost</strong></td><td>$O(n_{sv}\,p)$ (kernel); $O(p)$ (linear)</td></tr>
 <tr><td><strong>Main advantages</strong></td><td>Great in high-$p$/small-$n$, convex/global, kernels for nonlinearity, sparse, robust</td></tr>
@@ -1104,7 +1104,7 @@ The primal/dual are convex QPs, so the optimal $w$ (and the objective value) is 
 </tbody>
 </table>
 
-<p><strong>Connections to carry forward:</strong> the SVM completes Part I by casting classification as <em>constrained convex optimisation</em> and introducing three ideas that recur throughout the course. First, <em>regularisation as margin/capacity control</em> — the $\tfrac12\|w\|^2$ term is the same $\ell_2$ penalty seen in ridge (<a href="../01-linear-regression/">Lecture 1</a>) and $\ell_2$-logistic (<a href="../02-logistic-regression/">Lecture 2</a>), unifying "prefer simple models" across methods. Second, the <em>hinge-vs-log-loss</em> pairing with logistic regression shows how the choice of loss shapes a classifier's behaviour (sparsity and margins vs probabilities) — a lens we reuse for boosting and neural nets. Third, the <em>kernel trick</em> — learning in an implicit high-dimensional feature space through inner products alone — is the direct conceptual ancestor of <strong>Gaussian Processes</strong> (<span class="plain-ref" title="Lecture 17 is released in Week 18">coming in Week 18</span>, which share the kernel/covariance function and Mercer theory) and a foil for the <em>explicit</em> representation learning of <strong>neural networks</strong> (<span class="plain-ref" title="Lecture 19 is released in Week 24">coming in Week 24</span>). The distance/inner-product view also ties back to <strong>KNN</strong> (<a href="../03-k-nearest-neighbours/">Lecture 3</a>): the RBF SVM is, in spirit, a regularised, globally-optimised, sparse cousin of distance-weighted nearest neighbours.</p>
+<p><strong>Connections to carry forward:</strong> the SVM completes Part I by casting classification as <em>constrained convex optimisation</em> and introducing three ideas that recur throughout the course. First, <em>regularisation as margin/capacity control</em>: the $\tfrac12\|w\|^2$ term is the same $\ell_2$ penalty seen in ridge (<a href="../01-linear-regression/">Lecture 1</a>) and $\ell_2$-logistic (<a href="../02-logistic-regression/">Lecture 2</a>), unifying "prefer simple models" across methods. Second, the <em>hinge-vs-log-loss</em> pairing with logistic regression shows how the choice of loss shapes a classifier's behaviour (sparsity and margins vs probabilities), a lens we reuse for boosting and neural nets. Third, the <em>kernel trick</em>, learning in an implicit high-dimensional feature space through inner products alone, is the direct conceptual ancestor of <strong>Gaussian Processes</strong> (<span class="plain-ref" title="Lecture 17 is released in Week 18">coming in Week 18</span>, which share the kernel/covariance function and Mercer theory) and a foil for the <em>explicit</em> representation learning of <strong>neural networks</strong> (<span class="plain-ref" title="Lecture 19 is released in Week 24">coming in Week 24</span>). The distance/inner-product view also ties back to <strong>KNN</strong> (<a href="../03-k-nearest-neighbours/">Lecture 3</a>): the RBF SVM is, in spirit, a regularised, globally-optimised, sparse cousin of distance-weighted nearest neighbours.</p>
 </main>
 </div>
 </body>
