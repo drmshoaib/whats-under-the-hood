@@ -33,3 +33,8 @@ assets/image-1790705105625.png
 # Local working instructions for coding assistants (private)
 Claude.md
 CLAUDE.md
+
+# Local promotional media and animation packs, not part of the site
+post-*.png
+*.mp4
+KMeans_*
