@@ -37,6 +37,7 @@ Lectures are released one at a time alongside the LinkedIn newsletter.
 | P1 | Part I project: five models, 50,000 film reviews | Which Part I classifier reads a review best, and do the claims made in Part I hold on real data? | [Read project](https://drmshoaib.github.io/whats-under-the-hood/p1-part-i-project/) |
 | 06 | Decision Trees | How does a tree decide where to split? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/06-decision-trees/) |
 | 07 | Random Forest | Why does averaging many bad trees make a good model? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/07-random-forest/) |
+| 08 | Gradient Boosting | What is boosting actually descending? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/08-gradient-boosting/) |
 
 ## Repository structure
 
@@ -59,6 +60,8 @@ whats-under-the-hood/
 ├── 06-decision-trees/
 │   └── index.html
 ├── 07-random-forest/
+│   └── index.html
+├── 08-gradient-boosting/
 │   └── index.html
 ├── assets/
 ├── index.html
