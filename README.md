@@ -36,6 +36,7 @@ Lectures are released one at a time alongside the LinkedIn newsletter.
 | 05 | Support Vector Machines | What does 'maximum margin' buy you, and what is a kernel really doing? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/05-support-vector-machines/) |
 | P1 | Part I project: five models, 50,000 film reviews | Which Part I classifier reads a review best, and do the claims made in Part I hold on real data? | [Read project](https://drmshoaib.github.io/whats-under-the-hood/p1-part-i-project/) |
 | 06 | Decision Trees | How does a tree decide where to split? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/06-decision-trees/) |
+| 07 | Random Forest | Why does averaging many bad trees make a good model? | [Read lecture](https://drmshoaib.github.io/whats-under-the-hood/07-random-forest/) |
 
 ## Repository structure
 
@@ -56,6 +57,8 @@ whats-under-the-hood/
 ├── p1-part-i-project/
 │   └── index.html
 ├── 06-decision-trees/
+│   └── index.html
+├── 07-random-forest/
 │   └── index.html
 ├── assets/
 ├── index.html

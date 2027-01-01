@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="What's Under the Hood? #07: Bagging, feature randomisation, decorrelation, OOB error, and why averaging correlated trees cuts variance.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="#07 Random Forest · What&#x27;s Under the Hood?">
+<meta property="og:description" content="Bagging, feature randomisation, decorrelation, OOB error, and why averaging correlated trees cuts variance.">
+<meta property="og:url" content="https://drmshoaib.github.io/whats-under-the-hood/07-random-forest/">
+<meta property="og:image" content="https://drmshoaib.github.io/whats-under-the-hood/07-random-forest/cover-07-random-forest.png">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="Dr. Muhammad Shoaib">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>#07 Random Forest · What's Under the Hood?</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1a1a1a;
+    --muted: #555;
+    --accent: #1f4e79;
+    --accent-light: #2e6da4;
+    --border: #d8dee4;
+    --code-bg: #f5f7f9;
+    --table-stripe: #f6f8fa;
+    --box-bg: #f0f6ff;
+    --box-border: #b8d4f0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171a;
+      --fg: #e6e6e6;
+      --muted: #a8b0b8;
+      --accent: #7fb8e6;
+      --accent-light: #9cc9ee;
+      --border: #333a42;
+      --code-bg: #1d2226;
+      --table-stripe: #1b1f23;
+      --box-bg: #16232e;
+      --box-border: #2a4a63;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: Georgia, "Times New Roman", serif;
+    line-height: 1.65;
+    margin: 0;
+    padding: 0;
+    font-size: 18px;
+  }
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 48px 28px 120px;
+  }
+  header.title {
+    border-bottom: 3px solid var(--accent);
+    padding-bottom: 20px;
+    margin-bottom: 40px;
+  }
+  header.title h1 {
+    font-size: 2.2rem;
+    margin: 0 0 6px;
+    color: var(--accent);
+    line-height: 1.2;
+  }
+  header.title .subtitle {
+    color: var(--muted);
+    font-style: italic;
+    font-size: 1.05rem;
+  }
+  h2 {
+    color: var(--accent);
+    font-size: 1.6rem;
+    margin-top: 2.4em;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    color: var(--accent-light);
+    font-size: 1.25rem;
+    margin-top: 1.8em;
+  }
+  h4 {
+    font-size: 1.08rem;
+    margin-top: 1.4em;
+    color: var(--fg);
+  }
+  p { margin: 0.9em 0; }
+  a { color: var(--accent-light); }
+  strong { color: var(--fg); }
+  code {
+    font-family: "SF Mono", "Consolas", "Menlo", monospace;
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.85em;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    line-height: 1.5;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.82rem;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1.4em 0;
+    font-size: 0.92rem;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    display: block;
+    overflow-x: auto;
+    white-space: normal;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 9px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  tbody tr:nth-child(even) { background: var(--table-stripe); }
+  blockquote {
+    border-left: 4px solid var(--accent-light);
+    margin: 1.2em 0;
+    padding: 4px 18px;
+    color: var(--muted);
+    background: var(--box-bg);
+    border-radius: 0 6px 6px 0;
+  }
+  ul, ol { padding-left: 1.6em; }
+  li { margin: 0.4em 0; }
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2.5em 0;
+  }
+  .box {
+    background: var(--box-bg);
+    border: 1px solid var(--box-border);
+    border-radius: 8px;
+    padding: 4px 20px;
+    margin: 1.4em 0;
+  }
+  .toc {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 26px;
+    margin-bottom: 40px;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 0.9rem;
+  }
+  .toc h2 {
+    border: none;
+    margin: 0 0 10px;
+    font-size: 1.15rem;
+    padding: 0;
+  }
+  .toc ol { columns: 2; column-gap: 36px; margin: 0; }
+  .toc a { text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  mjx-container { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+  figure { margin: 1.8em 0; }
+  .fig-wrap {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 18px 10px;
+  }
+  figure svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+  figcaption {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 10px;
+    font-style: italic;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    text-align: center;
+  }
+</style>
+<style id="layout-override">
+  .wrap { display:flex; max-width:none; margin:0; padding:0; align-items:flex-start; }
+  .sidebar { position:sticky; top:0; align-self:flex-start; width:290px; min-width:290px;
+    height:100vh; overflow-y:auto; padding:24px 20px; border-right:1px solid var(--border);
+    background:var(--code-bg); font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .content { flex:1; min-width:0; padding:44px 56px 120px; }
+  .sb-index { display:block; background:var(--accent); color:#fff; text-decoration:none;
+    font-weight:600; font-size:0.9rem; text-align:center; padding:10px 14px; border-radius:8px;
+    margin-bottom:18px; }
+  .sb-index:hover { opacity:0.9; }
+  .sidebar .toc { position:static; margin:0 0 18px; padding:0; background:none;
+    border:none; border-radius:0; }
+  .sidebar .toc h2 { font-size:0.9rem; margin:0 0 8px; border:none; padding:0; }
+  .sidebar .toc ol { columns:1; font-size:0.8rem; padding-left:1.3em; line-height:1.5; }
+  .sidebar .toc a { color:var(--fg); }
+  .sidebar .toc a:hover { color:var(--accent); }
+  .sb-nav { display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--border);
+    padding-top:16px; margin-top:4px; }
+  .sb-nav a { font-size:0.82rem; text-decoration:none; color:var(--accent); font-weight:600; }
+  .sb-nav .lbl { display:block; font-size:0.68rem; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--muted); font-weight:400; }
+  @media (max-width: 820px) {
+    .wrap { flex-direction:column; }
+    .sidebar { position:static; width:auto; min-width:0; height:auto; overflow:visible;
+      border-right:none; border-bottom:1px solid var(--border); }
+    .sidebar .toc ol { columns:2; }
+    .content { padding:28px 20px 80px; }
+  }
+  header.title h1 { overflow-wrap:break-word; }
+  @media (max-width: 820px){ header.title h1 { font-size:1.7rem; } }
+  /* mobile-overflow fix */
+  mjx-container[display="true"] { min-width:0 !important; overflow-x:auto; overflow-y:hidden; max-width:100%; }
+  @media (max-width: 820px){
+    .wrap { align-items:stretch; }
+    .sidebar, .content { width:100%; max-width:100%; min-width:0; }
+    pre, table, figure, .box, blockquote { max-width:100%; }
+    /* long inline formulas: swipeable instead of widening the page; no scrollbar chrome */
+    mjx-container:not([display="true"]) { display:inline-block; max-width:100%; overflow-x:auto;
+      overflow-y:hidden; vertical-align:middle; scrollbar-width:none; }
+    mjx-container:not([display="true"])::-webkit-scrollbar { display:none; }
+  }
+
+  /* --- public site theme: always light, matching the landing page palette --- */
+  html:root { color-scheme: light;
+    --bg:#ffffff; --fg:#0d1b2a; --muted:#52606d; --accent:#0a5f9e; --accent-light:#0b8fd8;
+    --border:#d9e2ec; --code-bg:#f7fafc; --table-stripe:#f7fafc; --box-bg:#eef6fc; --box-border:#c6dcec; }
+  /* --- series branding (release build) --- */
+  .sb-series { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--fg);
+    font-weight:700; font-size:0.95rem; margin-bottom:14px; }
+  .sb-series img { width:44px; height:44px; border-radius:8px; }
+  .sb-soon { display:block; font-size:0.82rem; color:var(--muted); }
+  .sb-soon .lbl { display:block; font-size:0.68rem; text-transform:uppercase; letter-spacing:.06em; }
+  header.title .eyebrow { margin:0 0 8px; color:var(--accent-light); font-weight:700; letter-spacing:.08em;
+    text-transform:uppercase; font-size:0.8rem; font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; }
+  header.title .meta { margin-top:10px; font-size:0.9rem; color:var(--muted);
+    font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .plain-ref { text-decoration:underline dotted; text-underline-offset:3px; }
+</style>
+<script data-goatcounter="https://whatsunderthehood.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<div class="wrap">
+<aside class="sidebar">
+<a class="sb-series" href="../"><img src="../assets/series-logo.svg" alt=""><span>What's Under the Hood?</span></a>
+<a class="sb-index" href="../">&larr; Series index</a>
+<nav class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#s1">Motivation and Problem Setting</a></li>
+    <li><a href="#s2">Core Intuition</a></li>
+    <li><a href="#s3">Mathematical Formulation</a></li>
+    <li><a href="#s4">Derivation</a></li>
+    <li><a href="#s5">Algorithm</a></li>
+    <li><a href="#s6">Worked Numerical Example</a></li>
+    <li><a href="#s7">Geometry and Visual Interpretation</a></li>
+    <li><a href="#s8">Statistical Interpretation</a></li>
+    <li><a href="#s9">Training and Optimisation</a></li>
+    <li><a href="#s10">Hyperparameters</a></li>
+    <li><a href="#s11">Bias–Variance Behaviour</a></li>
+    <li><a href="#s12">Computational Complexity</a></li>
+    <li><a href="#s13">Data Preparation</a></li>
+    <li><a href="#s14">Evaluation</a></li>
+    <li><a href="#s15">Validation Strategy</a></li>
+    <li><a href="#s16">Diagnostics</a></li>
+    <li><a href="#s17">Strengths</a></li>
+    <li><a href="#s18">Weaknesses and Failure Modes</a></li>
+    <li><a href="#s19">Comparison With Related Algorithms</a></li>
+    <li><a href="#s20">When I Should Use It</a></li>
+    <li><a href="#s21">Python Implementation From Scratch</a></li>
+    <li><a href="#s22">Production Python Implementation</a></li>
+    <li><a href="#s23">Library Parameters Mapped to Mathematics</a></li>
+    <li><a href="#s24">Common Interview Questions</a></li>
+    <li><a href="#s25">Common Misconceptions</a></li>
+    <li><a href="#s26">Exercises</a></li>
+    <li style="list-style:none"><a href="#s26s">Solutions</a></li>
+    <li value="27"><a href="#s27">Summary Cheat Sheet</a></li>
+  </ol>
+</nav>
+<div class="sb-nav"><a href="../06-decision-trees/"><span class="lbl">&larr; Previous</span>Decision Trees</a><span class="sb-soon"><span class="lbl">Next &rarr;</span>Gradient Boosting &middot; coming next week</span></div>
+</aside>
+<main class="content">
+<header class="title">
+  <p class="eyebrow">What's Under the Hood? &middot; #07 &middot; Week 8</p>
+  <h1>Lecture 7: Random Forest</h1>
+  <div class="subtitle">Part II: Trees and Ensemble Learning</div>
+  <div class="meta">Dr. Muhammad Shoaib &middot; Applied Mathematics &amp; Data Science &middot; <a href="https://www.linkedin.com/newsletters/7510688077275648000/">LinkedIn newsletter</a> &middot; every lecture follows the same 27 sections; use the sidebar to navigate.</div>
+</header>
+
+<p><a href="../06-decision-trees/">Lecture 6</a> ended on a diagnosis: a single decision tree has low bias but high variance. It overfits, and its structure changes with small changes in the data. The Random Forest addresses the variance. If you have many <em>independent</em> estimators, each with the same low bias but large variance, then <em>averaging</em> them keeps the bias low and reduces the variance. The trouble is that trees trained on the same data are not independent; they tend to agree, especially on dominant features. Random Forests attack this on two fronts: train each tree on a <em>bootstrap resample</em> of the data (bagging), and at each split let each tree see only a <em>random subset of features</em>. Both tricks <em>decorrelate</em> the trees, and the amount of variance reduction depends directly on how correlated the trees remain. The central derivation of this lecture shows <em>why averaging correlated estimators reduces variance, and by how much.</em></p>
+
+<hr>
+
+<h2 id="s1">1. Motivation and Problem Setting</h2>
+
+<p><strong>The problem.</strong> Same supervised setting as before (predict $y$ from $x$), but now we want the <em>accuracy and stability</em> that a single tree cannot deliver. A fully grown tree achieves near-zero bias (it can fit any pattern) but its predictions swing wildly with resampling. We want to keep the low bias and reduce the variance.</p>
+
+<p><strong>Why it was developed.</strong> Breiman's <em>bagging</em> (Bootstrap AGGregatING, 1996) showed that averaging models fit on bootstrap resamples reduces variance for unstable learners. But bagged trees still correlate strongly: if one feature is very predictive, nearly every tree splits on it first, so the trees look alike and averaging helps less. Breiman's <strong>Random Forest</strong> (2001) added a second ingredient: at each split, consider only a random subset of features. This forces trees to be structurally different (decorrelated), amplifying the variance reduction. The result is an accurate model that needs little tuning and remains a standard baseline for tabular data.</p>
+
+<p><strong>Where it sits.</strong> A Random Forest is <strong>supervised</strong>, <strong>non-parametric</strong>, an <strong>ensemble</strong> (specifically a <em>bagging</em> ensemble of decision trees), for classification and regression. It is the <em>parallel</em> ensemble: trees are grown independently and averaged, in contrast to <em>boosting</em> (Lectures <span class="plain-ref" title="Lecture 8 is released in Week 9">8</span>–<span class="plain-ref" title="Lecture 11 is released in Week 12">11</span>), where trees are grown sequentially to correct each other. The variance-reduction argument here is the starting point for the whole ensemble family.</p>
+
+<p><strong>A forest in the living room.</strong> Kinect, released for the Xbox 360 in 2010, followed a player's body without markers or a controller. The method is described in "Real-Time Human Pose Recognition in Parts from Single Depth Images" (Shotton et al., CVPR 2011), whose authors call it a core component of the Kinect platform. At its centre is a decision forest that labels every pixel of a depth image with a body part. §6.2 works one pixel through it by hand.</p>
+
+<p><strong>Assumptions.</strong></p>
+<ol>
+  <li><strong>Base learners are low-bias, high-variance</strong> (deep trees): averaging removes variance but cannot remove bias, so the base learners must have little of it.</li>
+  <li><strong>Trees can be made sufficiently decorrelated</strong> (via bootstrap + feature subsampling) for averaging to help substantially.</li>
+  <li><strong>Errors are somewhat independent across trees</strong>: the more independent, the greater the benefit.</li>
+  <li>Inherits the tree's freedom from distributional assumptions (no linearity, scaling, or normality needed).</li>
+</ol>
+
+<p><strong>When reasonable / unreasonable.</strong> Random Forests are an excellent default for tabular data of moderate-to-large size with mixed feature types. They are less ideal when you need a single interpretable model, when you need to extrapolate (they inherit trees' inability), when the signal is best captured by a smooth global function (linear/GP), or when memory/latency is tight (they store hundreds of trees). On raw perceptual data (images, audio) deep nets dominate.</p>
+
+<h2 id="s2">2. Core Intuition</h2>
+
+<p><strong>The wisdom of decorrelated crowds.</strong> Ask one slightly-unreliable expert and you get a noisy answer. Ask hundreds of experts who each looked at the problem a bit differently and take the majority vote. The individual errors, being partly independent, tend to cancel, and the consensus is far more reliable than any individual. A Random Forest is exactly this: hundreds of noisy trees, each trained on a different view of the data, whose votes are aggregated. The catch, and the whole art, is that the experts must be <em>different</em>: if they all make the same mistakes, averaging does nothing.</p>
+
+<p><strong>Two sources of diversity.</strong></p>
+<ul>
+  <li><strong>Bagging (row randomness):</strong> each tree is trained on a <em>bootstrap sample</em>, $n$ points drawn with replacement from the $n$ training points. Each bootstrap sample omits about 37% of the data (§4.4) and duplicates others, so each tree sees a different dataset and grows differently.</li>
+  <li><strong>Feature subsampling (column randomness):</strong> at each split, the tree may only choose among a random subset of $m&lt;p$ features. This prevents every tree from latching onto the same dominant feature, forcing structural diversity. This is the ingredient that turns "bagged trees" into a "Random Forest."</li>
+</ul>
+
+<p><strong>Why decorrelation is the point.</strong> Averaging $B$ estimators each with variance $\sigma^2$ gives variance $\sigma^2/B$ <em>only if they are independent</em>. If they are correlated with correlation $\rho$, the variance floor is $\rho\sigma^2$, no matter how many trees you add (§4.1). So the game is to push $\rho$ down. Bootstrap lowers it a little; feature subsampling lowers it a lot. That is why a Random Forest with $m\approx\sqrt p$ features per split usually beats plain bagging ($m=p$).</p>
+
+<p><em>Tiny numerical seed.</em> Suppose each tree has error variance $\sigma^2=1$ and pairwise correlation $\rho=0.5$. With $B=100$ trees the ensemble variance is $0.5\cdot1+\frac{0.5}{100}\cdot1=0.505$. Cut the correlation to $\rho=0.1$ and it drops to $0.1+0.009=0.109$, a reduction by a factor of 4.6 that comes entirely from decorrelation. We derive this formula next.</p>
+
+<h2 id="s3">3. Mathematical Formulation</h2>
+
+<p><strong>Notation.</strong> Training set $\mathcal{D}=\{(x_i,y_i)\}_{i=1}^n$. We grow $B$ trees. The $b$-th tree $T_b$ is trained on a bootstrap sample $\mathcal{D}_b$ (drawn with replacement, size $n$) and, at each split, chooses from a random subset of $m$ features. Let $\hat f_b(x)$ be the $b$-th tree's prediction.</p>
+
+<p><strong>The ensemble predictor.</strong></p>
+<div class="box">
+Regression: $\displaystyle \hat f_{\text{RF}}(x)=\frac1B\sum_{b=1}^B \hat f_b(x)$ &nbsp;&nbsp; (average).
+<br>
+Classification: $\displaystyle \hat y_{\text{RF}}(x)=\text{majority vote}\ \{\hat y_b(x)\}_{b=1}^B$ &nbsp; or average class probabilities.
+</div>
+
+<p><strong>Bootstrap sampling.</strong> $\mathcal{D}_b$ is formed by drawing $n$ indices uniformly with replacement from $\{1,\dots,n\}$. The points <em>not</em> drawn, the <strong>out-of-bag (OOB)</strong> set for tree $b$, form a natural validation set (§4.4, §8).</p>
+
+<p><strong>Feature subsampling.</strong> At each node, a random subset $S\subseteq\{1,\dots,p\}$ with $|S|=m$ is drawn, and the best split is chosen only among features in $S$. Typical defaults: $m=\lfloor\sqrt p\rfloor$ (classification), $m=\lfloor p/3\rfloor$ (regression). These are the values usually recommended; scikit-learn uses $\sqrt p$ for classification, while its regression forest defaults to $m=p$, which is plain bagging.</p>
+
+<p><strong>The key variance quantity.</strong> For $B$ identically distributed trees, each with variance $\sigma^2$ and pairwise correlation $\rho$, the variance of their average is</p>
+<div class="box">
+$$ \operatorname{Var}\big(\hat f_{\text{RF}}(x)\big)=\rho\,\sigma^2+\frac{1-\rho}{B}\,\sigma^2. $$
+</div>
+<p>We derive this equation in §4.1 and read the design choices of the Random Forest from it.</p>
+
+<h2 id="s4">4. Derivation</h2>
+
+<h3>4.1 Why averaging correlated estimators reduces variance</h3>
+<p>Let $Z_1,\dots,Z_B$ be identically distributed random variables (the trees' predictions at a fixed point $x$), each with variance $\operatorname{Var}(Z_b)=\sigma^2$ and pairwise correlation $\operatorname{Corr}(Z_b,Z_{b'})=\rho$ for $b\ne b'$ (so covariance $\operatorname{Cov}(Z_b,Z_{b'})=\rho\sigma^2$). The ensemble is their average $\bar Z=\frac1B\sum_b Z_b$. Using the general variance-of-a-sum formula:</p>
+$$ \operatorname{Var}(\bar Z)=\frac{1}{B^2}\operatorname{Var}\!\Big(\sum_{b}Z_b\Big)=\frac{1}{B^2}\left[\sum_b\operatorname{Var}(Z_b)+\sum_{b\ne b'}\operatorname{Cov}(Z_b,Z_{b'})\right]. $$
+<p>There are $B$ variance terms (each $\sigma^2$) and $B(B-1)$ covariance terms (each $\rho\sigma^2$):</p>
+$$ \operatorname{Var}(\bar Z)=\frac{1}{B^2}\Big[B\sigma^2+B(B-1)\rho\sigma^2\Big]=\frac{\sigma^2}{B}+\frac{B-1}{B}\rho\sigma^2. $$
+<p>Rearranging into the form of §3:</p>
+$$ \operatorname{Var}(\bar Z)=\rho\sigma^2+\frac{1-\rho}{B}\sigma^2. $$
+
+<p><strong>Reading the equation.</strong></p>
+<ul>
+  <li><strong>Second term $\frac{1-\rho}{B}\sigma^2\to0$ as $B\to\infty$:</strong> adding more trees drives this part of the variance to zero. This is why "more trees never hurt" (they only cost compute): the ensemble never overfits by adding trees.</li>
+  <li><strong>First term $\rho\sigma^2$ is a floor:</strong> no amount of averaging can beat it. The residual variance is set by the <em>correlation</em> between trees. If trees were independent ($\rho=0$) the floor is $0$ and variance $\to0$; if perfectly correlated ($\rho=1$) averaging is useless (variance stays $\sigma^2$).</li>
+  <li><strong>Therefore the design goal is to minimise $\rho$</strong>, which is exactly what bootstrap sampling and (especially) feature subsampling achieve. Lowering $m$ decorrelates trees (lower $\rho$, lower floor) but makes each tree individually weaker/noisier (higher $\sigma^2$); the optimal $m$ balances these, the central Random Forest trade-off (§10).</li>
+</ul>
+
+<h3>4.2 Bias is unchanged by averaging</h3>
+<p>The trees are identically distributed, because each comes from the same random procedure, so they share the same expected prediction: $\mathbb{E}[\hat f_{\text{RF}}]=\mathbb{E}\big[\frac1B\sum_b\hat f_b\big]=\mathbb{E}[\hat f_b]$. The ensemble's bias equals the bias of one tree <em>grown the same way</em>, on a bootstrap sample with $m$ features per split. That tree can be more biased than an ordinary tree grown on all the data with all the features, and its bias rises as $m$ falls (§10). This is why the base trees must be grown <em>deep</em> (low bias): averaging removes variance but cannot fix bias. It is the mirror image of boosting, which reduces bias by construction (<span class="plain-ref" title="Lecture 8 is released in Week 9">coming in Week 9</span>).</p>
+
+<h3>4.3 Feature subsampling reduces $\rho$ (the "random" in Random Forest)</h3>
+<p>Suppose one feature is far more predictive than the others. In plain bagging ($m=p$), almost every tree will choose it for the top split, so the trees share their most important structure and remain highly correlated ($\rho$ large), and the variance floor $\rho\sigma^2$ stays high. By restricting each split to a random subset of $m$ features, many trees are <em>forced</em> to split on other features (the dominant one isn't in $S$), producing structurally different trees and a lower $\rho$. This is why a Random Forest ($m&lt;p$) usually outperforms bagged trees ($m=p$): it trades a little individual accuracy for a lot of decorrelation, lowering the variance floor.</p>
+
+<h3>4.4 The out-of-bag (OOB) estimate and the 63.2% fact</h3>
+<p>In a bootstrap sample of size $n$ (drawn with replacement), the probability a specific point is <em>not</em> chosen in one draw is $1-\frac1n$, so the probability it is missed in all $n$ draws is</p>
+$$ \left(1-\frac1n\right)^n\ \xrightarrow{n\to\infty}\ e^{-1}\approx0.368. $$
+<p>So each tree omits about <strong>36.8%</strong> of the data, its OOB set, and uses about 63.2%. Because every point is OOB for roughly a third of the trees, we can predict each training point using only the trees that did <em>not</em> see it, and average the error. This <strong>OOB error</strong> is an almost free estimate of generalisation error, obtained without a separate validation set or cross-validation (§8, §14). It tends to be slightly pessimistic for small $B$, because each point is predicted by only about $0.37B$ trees; the gap closes as $B$ grows.</p>
+
+<h3>4.5 Consistency</h3>
+<p>Consistency (error $\to$ the best attainable error as $n\to\infty$) is hard to prove for Breiman's algorithm, because the splits depend on the same data as the leaf averages. Scornet, Biau and Vert (2015) proved it for regression when the true function is additive, with trees grown on subsamples and the number of leaves controlled; for fully grown trees they needed further conditions. The result concerns $n\to\infty$: increasing $B$ alone only brings the variance down to the floor $\rho\sigma^2$.</p>
+
+<h2 id="s5">5. Algorithm</h2>
+
+<pre><code>TRAINING:
+  Input: data D (n samples, p features), B trees, m features/split,
+         tree settings (max_depth, min_samples_leaf, ...)
+  For b = 1 ... B:
+     1. Draw a bootstrap sample D_b: n points sampled WITH replacement from D.
+     2. Grow a tree T_b on D_b, but at EACH node:
+          - draw a random subset S of m features (|S| = m)
+          - choose the best split only among features in S
+        Grow deep (little/no pruning) for low bias.
+     3. (record which points are OOB for tree b)
+  Output: the ensemble {T_1, ..., T_B}
+
+PREDICTION for x:
+  Regression:     ŷ = (1/B) Σ_b T_b(x)                    # average
+  Classification: ŷ = majority vote of {T_b(x)}           # or mean of probabilities
+
+OOB ERROR (free validation):
+  For each training point i:
+     predict using only the trees for which i was OOB, aggregate
+  OOB error = average error of these predictions</code></pre>
+
+<p><strong>Inputs:</strong> data, $B$, $m$, tree hyperparameters. <strong>Initialisation:</strong> none. <strong>Parallelism:</strong> trees are independent, so training is trivially parallelisable (a major practical strength). <strong>Stopping:</strong> after $B$ trees. <strong>Outputs:</strong> the forest, OOB error, and feature importances.</p>
+
+<h2 id="s6">6. Worked Numerical Example</h2>
+
+<h3>6.1 Bootstrapping and the variance formula in small numbers</h3>
+
+<p>We illustrate the two mechanisms with tiny numbers: (a) how bootstrap sampling changes each tree's data, and (b) how the variance formula plays out.</p>
+
+<p><strong>Part A: bootstrapping.</strong> Training set of $n=5$ points, indices $\{1,2,3,4,5\}$. Three bootstrap samples (drawn with replacement):</p>
+
+<table>
+<thead><tr><th>Tree</th><th>Bootstrap sample (indices)</th><th>OOB (unused)</th></tr></thead>
+<tbody>
+<tr><td>$T_1$</td><td>{1, 3, 3, 4, 5}</td><td>{2}</td></tr>
+<tr><td>$T_2$</td><td>{2, 2, 3, 5, 5}</td><td>{1, 4}</td></tr>
+<tr><td>$T_3$</td><td>{1, 1, 2, 4, 4}</td><td>{3, 5}</td></tr>
+</tbody>
+</table>
+
+<p>Each sample has duplicates and omits some points (the OOB set). Point 2, for instance, is OOB for $T_1$, so $T_1$'s prediction on point 2 is an honest, held-out prediction, the basis of OOB error. Here the OOB fractions are $\tfrac15,\tfrac25,\tfrac25$, an average of 33%, which happens to lie close to the exact expectation for $n=5$, $(1-\tfrac15)^5=32.8\%$. The limit $e^{-1}\approx36.8\%$ applies for large $n$ (§4.4).</p>
+
+<p><strong>Part B: the variance reduction.</strong> Suppose each tree predicts a regression target at a fixed point $x$, with per-tree variance $\sigma^2=4$. Compute the ensemble variance for $B=100$ trees at four correlation levels using $\operatorname{Var}=\rho\sigma^2+\frac{1-\rho}{B}\sigma^2$:</p>
+
+<table>
+<thead><tr><th>$\rho$ (tree correlation)</th><th>Floor $\rho\sigma^2$</th><th>$\frac{1-\rho}{B}\sigma^2$</th><th>Total variance</th><th>vs single tree ($\sigma^2=4$)</th></tr></thead>
+<tbody>
+<tr><td>1.0 (identical trees)</td><td>4.00</td><td>0.00</td><td>4.00</td><td>no reduction</td></tr>
+<tr><td>0.5 (bagged, correlated)</td><td>2.00</td><td>0.02</td><td>2.02</td><td>2.0&#215; better</td></tr>
+<tr><td>0.1 (decorrelated forest)</td><td>0.40</td><td>0.036</td><td>0.436</td><td>9.2&#215; better</td></tr>
+<tr><td>0.0 (independent, ideal)</td><td>0.00</td><td>0.04</td><td>0.04</td><td>100&#215; better</td></tr>
+</tbody>
+</table>
+
+<p><strong>Interpretation.</strong> With identical trees ($\rho=1$) averaging is useless. Merely bagging (correlated at $\rho=0.5$) halves the variance. Decorrelating the trees down to $\rho=0.1$ via feature subsampling gives a ninefold reduction: <em>the extra gain comes almost entirely from lowering $\rho$, not from adding trees</em>. The second column (the floor) dominates the total; the third column (the averaging term) is already tiny at $B=100$. This is the quantitative case for feature subsampling.</p>
+
+<figure>
+<div class="fig-wrap">
+<svg viewBox="0 0 460 290" role="img" aria-label="Ensemble variance versus number of trees for different correlation levels, showing the correlation floor">
+  <!-- axes -->
+  <line x1="55" y1="240" x2="420" y2="240" stroke="var(--border)" stroke-width="1.5"/>
+  <line x1="55" y1="30" x2="55" y2="240" stroke="var(--border)" stroke-width="1.5"/>
+  <text x="230" y="275" text-anchor="middle" font-family="sans-serif" font-size="11" fill="var(--muted)">number of trees B</text>
+  <text x="20" y="140" font-family="sans-serif" font-size="11" fill="var(--muted)" transform="rotate(-90 20 140)">ensemble variance</text>
+  <!-- y ticks (sigma^2=4 scale, map 0..4 -> 240..30) : y=240-52.5*v -->
+  <text x="48" y="244" text-anchor="end" font-family="sans-serif" font-size="9" fill="var(--muted)">0</text>
+  <text x="48" y="138" text-anchor="end" font-family="sans-serif" font-size="9" fill="var(--muted)">2</text>
+  <text x="48" y="33" text-anchor="end" font-family="sans-serif" font-size="9" fill="var(--muted)">4</text>
+  <!-- x: B from 1..50 mapped 55..420 -->
+  <!-- rho=0.5 curve: var = 2 + 2/B ; B=1->4, 2->3, 5->2.4, 10->2.2, 20->2.1, 50->2.04 -->
+  <!-- pixel: x=55+ (B/50)*365 ; y=240-52.5*v -->
+  <polyline points="62,30 69,82 92,114 128,125 201,130 420,133"
+            fill="none" stroke="var(--accent-light)" stroke-width="2.4"/>
+  <text x="300" y="120" font-family="sans-serif" font-size="11" fill="var(--accent-light)">&#961;=0.5 (bagging)</text>
+  <line x1="55" y1="135" x2="420" y2="135" stroke="var(--accent-light)" stroke-width="0.8" stroke-dasharray="3 3"/>
+  <text x="360" y="150" font-family="sans-serif" font-size="9" fill="var(--muted)">floor &#961;&#963;&#178;=2</text>
+  <!-- rho=0.1 curve: var = 0.4 + 3.6/B ; B=1->4, 2->2.2, 5->1.12, 10->0.76, 20->0.58, 50->0.472 -->
+  <polyline points="62,30 69,124 92,181 128,200 201,210 420,215"
+            fill="none" stroke="var(--accent)" stroke-width="2.4"/>
+  <text x="300" y="205" font-family="sans-serif" font-size="11" fill="var(--accent)">&#961;=0.1 (forest)</text>
+  <line x1="55" y1="219" x2="420" y2="219" stroke="var(--accent)" stroke-width="0.8" stroke-dasharray="3 3"/>
+  <text x="360" y="233" font-family="sans-serif" font-size="9" fill="var(--muted)">floor &#961;&#963;&#178;=0.4</text>
+</svg>
+</div>
+<figcaption>Ensemble variance vs number of trees (per-tree &#963;&#178;=4). Both curves fall steeply then flatten to a <em>floor</em> set by the tree correlation &#961;, and most of the gain has come by about 50 trees. Lowering &#961; from 0.5 (bagging) to 0.1 (feature-subsampled forest) drops the floor from 2 to 0.4: decorrelation, not more trees, buys the big win.</figcaption>
+</figure>
+
+<h3>6.2 A vision example: finding a hand in a Kinect depth image</h3>
+
+<p>Kinect, the depth camera for the Xbox 360, had to locate a player's joints fast enough to control a game. Shotton et al. (2011) turned this into classification. Each pixel of the depth image is assigned to one of 31 body parts by a decision forest, and the labelled pixels are then pooled into proposed joint positions. Unless they state otherwise, their experiments use three trees of depth 20, each trained on 300,000 synthetic depth images. The facts about the system in this section are theirs; the pixel values and probabilities are invented to show the arithmetic.</p>
+
+<p><strong>Step 1: the question asked at a node.</strong> Write $d_I(x)$ for the depth in metres at pixel $x$ of image $I$. A feature is defined by two offsets $u$ and $v$:</p>
+$$ f_\theta(I,x)=d_I\!\Big(x+\frac{u}{d_I(x)}\Big)-d_I\!\Big(x+\frac{v}{d_I(x)}\Big),\qquad \theta=(u,v), $$
+<p>and the node compares $f_\theta$ with a threshold $\tau$. A probe that lands on the background returns a large constant, here 10 m. Take $v=0$ and let $u$ point upwards with length 60 pixel metres, so the feature asks how much deeper the scene is a little way above the pixel:</p>
+
+<table>
+<thead><tr><th>Pixel</th><th>Depth $d_I(x)$</th><th>Offset $u/d_I(x)$</th><th>Depth at the probe</th><th>$f_\theta$</th></tr></thead>
+<tbody>
+<tr><td>Top of the head, player at 2 m</td><td>2.0</td><td>30 pixels up</td><td>10.0 (background)</td><td>8.0</td></tr>
+<tr><td>Top of the head, player at 4 m</td><td>4.0</td><td>15 pixels up</td><td>10.0 (background)</td><td>6.0</td></tr>
+<tr><td>Chest, player at 2 m</td><td>2.0</td><td>30 pixels up</td><td>2.0 (body)</td><td>0.0</td></tr>
+<tr><td>Chest, player at 4 m</td><td>4.0</td><td>15 pixels up</td><td>4.0 (body)</td><td>0.0</td></tr>
+</tbody>
+</table>
+
+<p>A threshold of $\tau=1$ separates the two parts at both distances. Dividing the offset by the depth is what makes this work: a player twice as far away appears half as large, and the probe moves half as many pixels. One such question says little about which of 31 parts a pixel belongs to. Twenty of them in sequence say a good deal more.</p>
+
+<p><strong>Step 2: averaging the trees.</strong> Each leaf stores a distribution $P_t(c\mid I,x)$ over body parts, and the forest averages the distributions of its $T$ trees:</p>
+$$ P(c\mid I,x)=\frac1T\sum_{t=1}^T P_t(c\mid I,x). $$
+<p>Suppose a pixel on the edge of the hand reaches these three leaves:</p>
+
+<figure>
+<div class="fig-wrap">
+<svg viewBox="0 0 584 216" role="img" aria-label="Body-part probabilities for one pixel from three trees and their average. Trees 1 and 2 favour the wrist narrowly, tree 3 favours the hand strongly, and the average favours the hand with probability 0.58">
+  <rect x="4" y="14" width="128" height="172" rx="8" fill="var(--code-bg)" stroke="var(--border)" stroke-width="1.5"/>
+  <text x="68" y="36" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">Tree 1</text>
+  <rect x="18" y="115.0" width="24" height="45.0" fill="var(--accent-light)" opacity="0.4"/>
+  <text x="30" y="110.0" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.45</text>
+  <text x="30" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">hand</text>
+  <rect x="56" y="110.0" width="24" height="50.0" fill="var(--accent)" opacity="1"/>
+  <text x="68" y="105.0" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.50</text>
+  <text x="68" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">wrist</text>
+  <rect x="94" y="155.0" width="24" height="5.0" fill="var(--accent-light)" opacity="0.4"/>
+  <text x="106" y="150.0" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.05</text>
+  <text x="106" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">elbow</text>
+  <text x="68" y="206" text-anchor="middle" font-family="sans-serif" font-size="11" fill="var(--muted)">says wrist</text>
+  <rect x="148" y="14" width="128" height="172" rx="8" fill="var(--code-bg)" stroke="var(--border)" stroke-width="1.5"/>
+  <text x="212" y="36" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">Tree 2</text>
+  <rect x="162" y="120.0" width="24" height="40.0" fill="var(--accent-light)" opacity="0.4"/>
+  <text x="174" y="115.0" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.40</text>
+  <text x="174" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">hand</text>
+  <rect x="200" y="115.0" width="24" height="45.0" fill="var(--accent)" opacity="1"/>
+  <text x="212" y="110.0" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.45</text>
+  <text x="212" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">wrist</text>
+  <rect x="238" y="145.0" width="24" height="15.0" fill="var(--accent-light)" opacity="0.4"/>
+  <text x="250" y="140.0" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.15</text>
+  <text x="250" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">elbow</text>
+  <text x="212" y="206" text-anchor="middle" font-family="sans-serif" font-size="11" fill="var(--muted)">says wrist</text>
+  <rect x="292" y="14" width="128" height="172" rx="8" fill="var(--code-bg)" stroke="var(--border)" stroke-width="1.5"/>
+  <text x="356" y="36" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">Tree 3</text>
+  <rect x="306" y="70.0" width="24" height="90.0" fill="var(--accent)" opacity="1"/>
+  <text x="318" y="65.0" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.90</text>
+  <text x="318" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">hand</text>
+  <rect x="344" y="155.0" width="24" height="5.0" fill="var(--accent-light)" opacity="0.4"/>
+  <text x="356" y="150.0" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.05</text>
+  <text x="356" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">wrist</text>
+  <rect x="382" y="155.0" width="24" height="5.0" fill="var(--accent-light)" opacity="0.4"/>
+  <text x="394" y="150.0" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.05</text>
+  <text x="394" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">elbow</text>
+  <text x="356" y="206" text-anchor="middle" font-family="sans-serif" font-size="11" fill="var(--muted)">says hand</text>
+  <rect x="452" y="14" width="128" height="172" rx="8" fill="var(--box-bg)" stroke="var(--accent)" stroke-width="1.5"/>
+  <text x="516" y="36" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">Average</text>
+  <rect x="466" y="101.7" width="24" height="58.3" fill="var(--accent)" opacity="1"/>
+  <text x="478" y="96.7" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.58</text>
+  <text x="478" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">hand</text>
+  <rect x="504" y="126.7" width="24" height="33.3" fill="var(--accent-light)" opacity="0.4"/>
+  <text x="516" y="121.7" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.33</text>
+  <text x="516" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">wrist</text>
+  <rect x="542" y="151.7" width="24" height="8.3" fill="var(--accent-light)" opacity="0.4"/>
+  <text x="554" y="146.7" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--fg)">0.08</text>
+  <text x="554" y="176" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">elbow</text>
+  <text x="516" y="206" text-anchor="middle" font-family="sans-serif" font-size="11" fill="var(--muted)">says hand</text>
+</svg>
+</div>
+<figcaption>One pixel, three trees. Two trees favour the wrist by a narrow margin and the third favours the hand by a wide one. A majority vote returns the wrist; averaging the probabilities returns the hand, at 0.58.</figcaption>
+</figure>
+
+<p>For the hand the average is $(0.45+0.40+0.90)/3=0.583$, for the wrist $(0.50+0.45+0.05)/3=0.333$, and for the elbow $(0.05+0.15+0.05)/3=0.083$. The average and the majority vote disagree because a vote discards how sure each tree was. Averaging is also the rule scikit-learn uses.</p>
+
+<p><strong>Step 3: why as few as three trees?</strong> Section 4.1 gives the variance of an average of $B$ trees as $V_B=\rho\sigma^2+\frac{1-\rho}{B}\sigma^2$. Here it applies to one tree's probability for one body part at a fixed pixel. The most that averaging can remove is $V_1-V_\infty=(1-\rho)\sigma^2$, and the share removed by $B$ trees is</p>
+<div class="box">
+$$ \frac{V_1-V_B}{V_1-V_\infty}=\frac{(1-\rho)\left(1-\frac1B\right)\sigma^2}{(1-\rho)\,\sigma^2}=1-\frac1B, $$
+</div>
+<p>whatever the values of $\rho$ and $\sigma^2$. Three trees give 67% of the possible reduction, ten give 90% and a hundred give 99%. The cost of evaluating the forest grows in proportion to $B$, and the published system processed a frame in under 5 ms on the Xbox 360's graphics processor. The paper does not justify its three trees with this argument; the formula shows what a small forest gives up.</p>
+
+<p><strong>How this forest differs from Breiman's.</strong> Each tree is trained on a different set of synthetic images, where Breiman draws bootstrap samples from a single training set. Each node chooses from randomly proposed offsets and thresholds (2,000 candidate features with 50 thresholds each), which plays the part of the random feature subset, and it splits by information gain. Depth was the setting that mattered most. With 15,000 training images the trees began to overfit at a depth of about 17; with 900,000 images they did not, up to the maximum depth tested, 20. That agrees with §11: deep trees need enough data, and adding trees is a separate matter.</p>
+
+<h2 id="s7">7. Geometry and Visual Interpretation</h2>
+
+<p><strong>From staircases to smooth steps.</strong> A single tree partitions space into hard axis-aligned boxes with a jagged, unstable boundary. Averaging many trees (each with a slightly different partition) <em>blends</em> these boundaries. Where the trees agree, the ensemble is confident; where they disagree (near the true boundary), the averaged prediction transitions smoothly. The net effect is a decision surface that is still built from axis-aligned pieces but looks much smoother and is far more stable than any single tree's, the visual signature of variance reduction.</p>
+
+<figure>
+<div class="fig-wrap">
+<svg viewBox="0 0 620 260" role="img" aria-label="Bagging pipeline: bootstrap samples grow diverse trees whose predictions are aggregated">
+  <!-- dataset -->
+  <rect x="20" y="100" width="90" height="56" rx="8" fill="var(--box-bg)" stroke="var(--box-border)" stroke-width="1.5"/>
+  <text x="65" y="124" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="var(--fg)">Training</text>
+  <text x="65" y="142" text-anchor="middle" font-family="sans-serif" font-size="12" fill="var(--muted)">data D</text>
+  <!-- bootstrap arrows -->
+  <line x1="110" y1="115" x2="165" y2="70" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#a7)"/>
+  <line x1="110" y1="128" x2="165" y2="128" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#a7)"/>
+  <line x1="110" y1="141" x2="165" y2="186" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#a7)"/>
+  <text x="108" y="70" font-family="sans-serif" font-size="9" fill="var(--muted)">bootstrap</text>
+  <!-- bootstrap sample boxes -->
+  <rect x="168" y="48" width="70" height="40" rx="6" fill="var(--code-bg)" stroke="var(--border)"/>
+  <text x="203" y="72" text-anchor="middle" font-family="sans-serif" font-size="8.5" fill="var(--muted)">D&#8321; + rand feats</text>
+  <rect x="168" y="108" width="70" height="40" rx="6" fill="var(--code-bg)" stroke="var(--border)"/>
+  <text x="203" y="132" text-anchor="middle" font-family="sans-serif" font-size="8.5" fill="var(--muted)">D&#8322; + rand feats</text>
+  <rect x="168" y="168" width="70" height="40" rx="6" fill="var(--code-bg)" stroke="var(--border)"/>
+  <text x="203" y="192" text-anchor="middle" font-family="sans-serif" font-size="8.5" fill="var(--muted)">D&#8323; + rand feats</text>
+  <!-- trees -->
+  <line x1="238" y1="68" x2="278" y2="68" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#a7)"/>
+  <line x1="238" y1="128" x2="278" y2="128" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#a7)"/>
+  <line x1="238" y1="188" x2="278" y2="188" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#a7)"/>
+  <!-- little trees (triangles) -->
+  <g fill="var(--accent)">
+    <polygon points="300,50 320,88 280,88"/>
+    <polygon points="300,110 320,148 280,148"/>
+    <polygon points="300,170 320,208 280,208"/>
+  </g>
+  <text x="300" y="100" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">T&#8321;</text>
+  <text x="300" y="160" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">T&#8322;</text>
+  <text x="300" y="220" text-anchor="middle" font-family="sans-serif" font-size="10" fill="var(--muted)">T&#8323;</text>
+  <!-- aggregate -->
+  <line x1="322" y1="68" x2="410" y2="118" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#a7)"/>
+  <line x1="322" y1="128" x2="410" y2="128" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#a7)"/>
+  <line x1="322" y1="188" x2="410" y2="138" stroke="var(--muted)" stroke-width="1.2" marker-end="url(#a7)"/>
+  <rect x="412" y="100" width="120" height="56" rx="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+  <text x="472" y="123" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="#fff">Aggregate</text>
+  <text x="472" y="141" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#fff">vote / average</text>
+  <!-- output -->
+  <line x1="532" y1="128" x2="572" y2="128" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#a7)"/>
+  <text x="588" y="132" text-anchor="middle" font-family="sans-serif" font-size="13" fill="var(--fg)">&#375;</text>
+  <defs>
+    <marker id="a7" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="var(--muted)"/></marker>
+  </defs>
+</svg>
+</div>
+<figcaption>The Random Forest pipeline. Bootstrap resampling (row randomness) plus a random feature subset at each split (column randomness) produce diverse, decorrelated deep trees, trained independently and in parallel; their votes/averages are aggregated into one robust prediction.</figcaption>
+</figure>
+
+<p><strong>Probability estimates.</strong> Averaging class proportions across many trees yields smoother, better-calibrated probabilities than a single tree's coarse leaf fractions, because the fraction of trees voting for a class is a finer-grained estimate. This is a bonus of aggregation.</p>
+
+<h2 id="s8">8. Statistical Interpretation</h2>
+
+<p><strong>A variance-reduction machine.</strong> The Random Forest is best understood through the decomposition $\operatorname{Var}=\rho\sigma^2+\frac{1-\rho}{B}\sigma^2$ (§4.1). It keeps a deep tree's low bias (§4.2) and attacks variance by (i) averaging (kills the $\frac{1-\rho}{B}$ term) and (ii) decorrelation (lowers the $\rho\sigma^2$ floor). This is why it is so reliably accurate: it targets the exact weakness of its base learner.</p>
+
+<p><strong>OOB error as built-in validation.</strong> Because each tree has an OOB set (§4.4), the forest provides an almost free generalisation estimate without a hold-out or CV. For large $B$ the OOB error closely matches cross-validated error, a genuine convenience, especially for quick model assessment.</p>
+
+<p><strong>Feature importance.</strong> Two measures: (1) <em>Mean Decrease in Impurity (MDI / Gini importance)</em>: total impurity reduction attributable to each feature, averaged over trees; fast but biased toward high-cardinality/continuous features, and it divides the credit among correlated features. (2) <em>Permutation importance</em>: the drop in OOB (or validation) accuracy when a feature's values are shuffled; slower, but free of the cardinality bias when computed on held-out data. Prefer it for conclusions, with one caution: when two features carry the same information, shuffling one leaves the other available, so both can look unimportant. Group correlated features, or drop one and refit, before reading either measure.</p>
+
+<p><strong>Not a probabilistic model / no inference.</strong> Like trees, Random Forests give predictions and (aggregated) probabilities but no coefficients, standard errors, or hypothesis tests. They are a predictive tool. They also inherit trees' inability to extrapolate: predictions are bounded by the range of training targets.</p>
+
+<h2 id="s9">9. Training and Optimisation</h2>
+
+<p><strong>No global optimisation, independent greedy tree construction.</strong> There is no loss function minimised over the whole forest; each tree is grown greedily (as in <a href="../06-decision-trees/">Lecture 6</a>) on its own bootstrap sample with feature subsampling. The "training" is simply building $B$ independent trees.</p>
+
+<p><strong>Embarrassingly parallel.</strong> Because trees don't interact, they can be trained fully in parallel across cores/machines, a decisive practical advantage over boosting (which is inherently sequential). Prediction is likewise parallel across trees.</p>
+
+<p><strong>Almost no tuning needed for a strong result.</strong> Random Forests are famously robust to hyperparameters: sensible defaults ($B$ a few hundred, $m=\sqrt p$ or $p/3$, deep trees) usually work well out of the box. The main knobs (§10) offer modest gains. This low-maintenance quality is a big reason for the algorithm's popularity.</p>
+
+<p><strong>Convergence in $B$.</strong> As $B$ grows, the OOB/test error decreases and then plateaus (the $\frac{1-\rho}{B}$ term vanishes); there is no overfitting from adding trees: you simply hit the variance floor $\rho\sigma^2$ and stop improving. So $B$ is chosen by "enough that the error curve has flattened," balancing accuracy against compute.</p>
+
+<h2 id="s10">10. Hyperparameters</h2>
+
+<p><strong>n_estimators ($B$): the number of trees.</strong></p>
+<ul>
+  <li><em>Mathematically:</em> controls the $\frac{1-\rho}{B}\sigma^2$ term (§4.1).</li>
+  <li><em>Increasing it:</em> reduces variance toward the floor $\rho\sigma^2$, smoother/more stable predictions; <strong>never overfits</strong>, with only diminishing returns and more compute.</li>
+  <li><em>Decreasing it:</em> noisier ensemble; too few trees waste the method's benefit.</li>
+  <li><em>Guidance:</em> use enough that OOB/validation error plateaus (often 100–500); more is safe but slower.</li>
+</ul>
+
+<p><strong>max_features ($m$): features considered per split (the key RF knob).</strong></p>
+<ul>
+  <li><em>Mathematically:</em> the primary control on tree correlation $\rho$ (§4.3).</li>
+  <li><em>Decreasing $m$:</em> more decorrelation → lower $\rho$ → lower variance floor, <strong>but</strong> each tree is individually weaker/noisier (higher $\sigma^2$) and more biased. There is an optimum.</li>
+  <li><em>Increasing $m$ (toward $p$):</em> trees stronger individually but more correlated → higher floor; at $m=p$ it reduces to plain bagging.</li>
+  <li><em>Guidance:</em> defaults $\sqrt p$ (classification) / $p/3$ (regression) are good starting points; tune around them by CV/OOB. <code>RandomForestRegressor</code> in scikit-learn defaults to <code>max_features=1.0</code> ($m=p$), so set the value explicitly.</li>
+</ul>
+
+<p><strong>max_depth / min_samples_leaf / min_samples_split: per-tree capacity.</strong> Unlike single trees, Random Forests usually grow trees <em>deep</em> (little pruning) to keep bias low, relying on averaging for variance. Constraining depth adds bias and is used mainly to save memory/time or on very noisy data. min_samples_leaf slightly regularises and smooths.</p>
+
+<p><strong>bootstrap / max_samples: resampling controls.</strong> Whether to bootstrap (default yes; needed for OOB and row-decorrelation) and how many samples per tree. Turning off bootstrap makes all trees see the full data (only feature randomness remains).</p>
+
+<p><strong>class_weight: imbalance handling.</strong> Reweights classes in each tree's impurity (or use balanced/subsampling variants).</p>
+
+<h2 id="s11">11. Bias–Variance Behaviour</h2>
+<ul>
+  <li><strong>Variance reduction is the whole point.</strong> The forest inherits a single deep tree's low bias (§4.2) and dramatically lowers its variance via averaging + decorrelation, the ideal division of labour.</li>
+  <li><strong>Overfitting is hard to induce by adding trees.</strong> More trees only reduce variance toward the floor; the classic "add trees → overfit" fear is unfounded. Overfitting can still occur if base trees are grown on too little data with too many features, but the ensemble is far more resistant than a single tree.</li>
+  <li><strong>Underfitting</strong> arises if trees are constrained too shallow (bias not removed) or $m$ is too small (trees too weak), though this is less common than for single models.</li>
+  <li><strong>The $m$ trade-off is the sharpest lever:</strong> smaller $m$ lowers $\rho$ (good, lowers floor) but raises per-tree $\sigma^2$ and bias (bad); the net effect on $\rho\sigma^2$ has an optimum found by tuning.</li>
+  <li><strong>Data-size:</strong> more data lowers each tree's variance and bias; the forest's advantage over a single tree is largest exactly when trees are unstable (noisy, moderate $n$).</li>
+</ul>
+
+<h2 id="s12">12. Computational Complexity</h2>
+
+<p>Let $n$ = samples, $p$ = features, $B$ = trees, $m$ = features/split.</p>
+<ul>
+  <li><strong>Training:</strong> roughly $B$ times a single tree's cost, but each split searches only $m$ features: $O\big(B\cdot m\,n\log n\big)$ (with $m=\sqrt p$, much cheaper per tree than a full tree). Trivially parallel across trees, so wall-clock scales with $B/\text{cores}$.</li>
+  <li><strong>Prediction:</strong> $O(B\cdot d)$ per sample: traverse $B$ trees of depth $d$. Slower than a single tree but still fast; parallelisable.</li>
+  <li><strong>Memory:</strong> $O(B\cdot\text{nodes})$, since it must store all $B$ trees. For large $B$ and deep trees this can be substantial (hundreds of MB), the main resource cost.</li>
+</ul>
+<p><strong>Scalability:</strong> excellent for training (parallel, subsampled splits) and good for moderate-$n$ data; memory and prediction latency grow linearly in $B$. For very large data, histogram-based boosters (LightGBM, <span class="plain-ref" title="Lecture 10 is released in Week 11">coming in Week 11</span>) or subsampling are alternatives.</p>
+
+<h2 id="s13">13. Data Preparation</h2>
+<ul>
+  <li><strong>No feature scaling needed.</strong> Inherited from trees: splits are threshold-based and scale-invariant (<a href="../06-decision-trees/">Lecture 6</a>). Skip standardisation.</li>
+  <li><strong>Categorical variables:</strong> scikit-learn needs encoding (one-hot/ordinal); high-cardinality one-hot can dilute feature subsampling (many sparse columns), so consider ordinal encoding or native-categorical libraries (LightGBM/CatBoost, Lectures <span class="plain-ref" title="Lecture 10 is released in Week 11">10</span>–<span class="plain-ref" title="Lecture 11 is released in Week 12">11</span>).</li>
+  <li><strong>Missing values:</strong> scikit-learn's RF accepts <code>NaN</code> directly since version 1.4, learning at each split which branch the missing values should follow; older versions need imputation. RF is a common tool <em>for</em> imputation (missForest).</li>
+  <li><strong>Outliers:</strong> robust in features (threshold splits); target outliers affect regression leaves modestly (averaging dampens them).</li>
+  <li><strong>Irrelevant features:</strong> tolerated better than by a single tree (averaging dilutes their effect), but too many noise features can hurt by wasting feature-subset slots, so feature selection can still help.</li>
+  <li><strong>Class imbalance:</strong> use class_weight, balanced bootstrap, or resampling; majority voting otherwise favours the frequent class.</li>
+  <li><strong>Correlated features:</strong> do little harm to prediction but share importance between them, under both MDI and permutation importance (§8). Group them before interpreting.</li>
+</ul>
+
+<h2 id="s14">14. Evaluation</h2>
+<ul>
+  <li><strong>Classification:</strong> accuracy, precision/recall/F1, ROC-AUC/PR-AUC (using averaged probabilities, which are finer and better-calibrated than a single tree's).</li>
+  <li><strong>Regression:</strong> MAE, MSE, RMSE, $R^2$.</li>
+  <li><strong>OOB score</strong>: the forest-specific, near-free estimate of generalisation error (§4.4, §8); useful for quick assessment, though CV is preferable for final reporting/comparison.</li>
+</ul>
+<p><strong>Why metrics can mislead:</strong> RF probabilities are better than a single tree's but can still be miscalibrated (especially with imbalanced data or many trees voting near a boundary); check calibration if probabilities feed decisions. OOB error can be slightly optimistic/pessimistic with very small $n$ or strong correlation among samples; corroborate with CV. And do not read too much into MDI feature importances (biased).</p>
+
+<h2 id="s15">15. Validation Strategy</h2>
+<ul>
+  <li><strong>OOB error</strong> for fast, built-in validation during development.</li>
+  <li><strong>$k$-fold / stratified CV</strong> for final model selection and honest comparison across models (more standard than OOB for reporting).</li>
+  <li><strong>Nested CV</strong> when tuning $m$/depth and reporting generalisation.</li>
+  <li><strong>Grouped / time-series CV</strong> per data structure: if samples are grouped, bootstrap can place near-duplicates of a test point in a tree's training data, so use grouped splits and be wary of OOB with grouped data.</li>
+</ul>
+<p><strong>Leakage risks:</strong> the usual (fit any target-based encoding inside folds), plus a subtle one: with duplicated or near-duplicate rows, bootstrap sampling can leak them across the train/OOB boundary, making OOB and CV optimistic. Deduplicate and use grouped validation.</p>
+
+<h2 id="s16">16. Diagnostics</h2>
+<ul>
+  <li><strong>OOB error vs number of trees</strong>: plot to confirm the error has plateaued (enough trees) and to spot instability.</li>
+  <li><strong>Feature importances (MDI and permutation)</strong>: compare the two; large discrepancies flag the MDI bias (high-cardinality/correlated features).</li>
+  <li><strong>Partial dependence / ICE plots</strong>: visualise the (averaged) effect of a feature on predictions, revealing nonlinearities and interactions the forest learned.</li>
+  <li><strong>Consensus and proximity</strong>: the fraction of trees agreeing gives a per-prediction confidence, and low agreement flags uncertain regions. The proximity of two points is the fraction of trees in which they share a leaf; it is useful for finding clusters and outliers.</li>
+  <li><strong>Confusion matrix / residual plots</strong>: as for any classifier/regressor.</li>
+  <li><strong>Calibration plot</strong>: check averaged-probability reliability.</li>
+  <li><strong>Learning curve</strong>: train vs OOB/validation error against $n$ to confirm variance-limited behaviour.</li>
+</ul>
+
+<h2 id="s17">17. Strengths</h2>
+<ul>
+  <li><strong>High accuracy with almost no tuning.</strong> Strong out-of-the-box performance on tabular data; robust defaults ($\sqrt p$ features, deep trees, a few hundred trees).</li>
+  <li><strong>Massive variance reduction while keeping low bias.</strong> The core mechanism (§4) makes it far more accurate and stable than a single tree, and resistant to overfitting from adding trees.</li>
+  <li><strong>Almost free error estimate (OOB).</strong> No separate validation set required for a quick generalisation estimate.</li>
+  <li><strong>Embarrassingly parallel.</strong> Trees train independently, with near-linear speed-up with cores, unlike sequential boosting.</li>
+  <li><strong>Inherits trees' conveniences.</strong> No scaling, handles mixed types and nonlinearities/interactions automatically, robust to outliers and irrelevant features.</li>
+  <li><strong>Feature importance and probability estimates.</strong> Useful (if caveated) importances and smoother, better-calibrated probabilities than a single tree.</li>
+  <li><strong>Robust and low-maintenance.</strong> Insensitive to hyperparameters and forgiving of messy data, so it is an excellent default and baseline.</li>
+</ul>
+
+<h2 id="s18">18. Weaknesses and Failure Modes</h2>
+<ul>
+  <li><strong>Loss of interpretability.</strong> Hundreds of trees are not a readable flowchart; you trade the single tree's transparency for accuracy (recover partial insight via importances/PDPs/SHAP). <em>Example:</em> a regulator wanting the exact decision rule cannot read a 500-tree forest.</li>
+  <li><strong>Cannot extrapolate.</strong> Predictions are bounded by the training targets' range (leaf means/votes). <em>Example:</em> a forest trained on house prices up to £1M will never predict £2M, however extreme the inputs.</li>
+  <li><strong>Memory- and latency-heavy at scale.</strong> Storing/traversing $B$ deep trees costs $O(B\cdot\text{nodes})$ memory and $O(Bd)$ prediction time, which is heavy for large $B$ or tight latency budgets.</li>
+  <li><strong>Biased MDI feature importance.</strong> Favours high-cardinality/continuous features and splits credit among correlated ones. Use permutation importance on held-out data, and group correlated features first.</li>
+  <li><strong>Often beaten by boosting on accuracy.</strong> On many tabular benchmarks well-tuned gradient boosting (XGBoost/LightGBM/CatBoost) edges out Random Forests, because boosting reduces bias too.</li>
+  <li><strong>Weak on sparse high-dimensional data (e.g. text).</strong> Random feature subsets rarely hit the few informative features; linear models/boosting often do better.</li>
+  <li><strong>Correlated / diagonal structure still approximated by steps.</strong> Inherits the axis-aligned staircase limitation (smoothed, but present).</li>
+</ul>
+
+<h2 id="s19">19. Comparison With Related Algorithms</h2>
+
+<table>
+<thead>
+<tr><th>Aspect</th><th>Random Forest</th><th>Single Decision Tree</th><th>Bagged Trees ($m=p$)</th><th>Gradient Boosting</th></tr>
+</thead>
+<tbody>
+<tr><td>Ensemble type</td><td>bagging + feature subsampling</td><td>—</td><td>bagging only</td><td>boosting (sequential)</td></tr>
+<tr><td>Attacks</td><td>variance</td><td>—</td><td>variance</td><td>bias (then variance)</td></tr>
+<tr><td>Tree correlation $\rho$</td><td>low (decorrelated)</td><td>—</td><td>higher</td><td>n/a (sequential)</td></tr>
+<tr><td>Training</td><td>parallel</td><td>single</td><td>parallel</td><td>sequential</td></tr>
+<tr><td>Overfits with more trees?</td><td>no</td><td>n/a</td><td>no</td><td>yes (needs early stopping)</td></tr>
+<tr><td>Tuning effort</td><td>low</td><td>low</td><td>low</td><td>higher</td></tr>
+<tr><td>Typical tabular accuracy</td><td>strong</td><td>modest</td><td>good</td><td>usually best</td></tr>
+</tbody>
+</table>
+
+<p><strong>RF vs single tree.</strong> Same base learner; the forest averages many decorrelated deep trees to slash variance while keeping bias low (§4). It trades the tree's interpretability for large gains in accuracy and stability.</p>
+
+<p><strong>RF vs plain bagging.</strong> Bagging uses all features at every split ($m=p$), so trees correlate strongly (they share the same dominant splits) and the variance floor $\rho\sigma^2$ stays high. Random Forests add feature subsampling ($m&lt;p$) to lower $\rho$, which is why RF usually beats bagging in classification. In regression the gain is less certain, because a small $m$ also raises the bias. This is the clearest illustration of the "$\rho$ matters most" lesson from §4.</p>
+
+<p><strong>RF vs Gradient Boosting (Lectures <span class="plain-ref" title="Lecture 8 is released in Week 9">8</span>–<span class="plain-ref" title="Lecture 11 is released in Week 12">11</span>).</strong> Both are tree ensembles but philosophically opposite. RF grows deep, low-bias trees <em>in parallel</em> and reduces <em>variance</em> by averaging; boosting grows shallow, high-bias trees <em>sequentially</em>, each correcting the last, reducing <em>bias</em>. Boosting typically achieves higher accuracy but needs careful tuning and early stopping (it <em>can</em> overfit with more trees); RF is more robust, parallel, and forgiving. RF is the better default when you want reliability with little tuning; boosting when you want to squeeze out maximum accuracy.</p>
+
+<p><strong>RF vs ExtraTrees.</strong> Extremely Randomised Trees push decorrelation further by also choosing split thresholds at random (not the best threshold), lowering $\rho$ (and variance) further at some cost to individual tree accuracy. It is sometimes better, and faster to train.</p>
+
+<h2 id="s20">20. When I Should Use It</h2>
+
+<p><strong>Use a Random Forest when:</strong></p>
+<ul>
+  <li>You have <strong>tabular data</strong> of moderate-to-large size with mixed feature types and want <strong>strong accuracy with minimal tuning</strong>.</li>
+  <li>You want a <strong>robust baseline</strong> that "just works" with little preprocessing (no scaling, handles interactions).</li>
+  <li>You value a <strong>free generalisation estimate</strong> (OOB) and easy <strong>parallel</strong> training.</li>
+  <li>You need <strong>feature-importance</strong> guidance (with the permutation caveat).</li>
+  <li>Stability and resistance to overfitting matter more than squeezing out the last accuracy point.</li>
+</ul>
+
+<p><strong>Avoid / prefer alternatives when:</strong></p>
+<ul>
+  <li>You need a <strong>single interpretable model</strong> → one shallow tree or a linear model.</li>
+  <li>You need to <strong>extrapolate</strong> beyond the training range → linear models / GPs.</li>
+  <li>You want the <strong>absolute best tabular accuracy</strong> and can tune → gradient boosting (XGBoost/LightGBM/CatBoost).</li>
+  <li>Data are <strong>sparse high-dimensional</strong> (text) → linear models / boosting.</li>
+  <li><strong>Memory/latency</strong> is tight → smaller models; or on <strong>perceptual data</strong> (images/audio) → deep nets.</li>
+</ul>
+
+<h2 id="s21">21. Python Implementation From Scratch</h2>
+
+<pre><code>import numpy as np
+from collections import Counter
+# Reuse a simple CART tree; here we sketch one with feature subsampling.
+
+class TreeNode:
+    __slots__ = ("leaf", "pred", "feature", "thr", "left", "right")
+
+def _gini(y):
+    _, c = np.unique(y, return_counts=True); p = c / c.sum()
+    return 1.0 - (p**2).sum()
+
+def _grow(X, y, depth, max_depth, m, rng):
+    node = TreeNode()
+    if depth >= max_depth or len(np.unique(y)) == 1 or len(y) < 2:
+        node.leaf = True; node.pred = Counter(y).most_common(1)[0][0]; return node
+    n, p = X.shape
+    feats = rng.choice(p, size=min(m, p), replace=False)   # RANDOM FEATURE SUBSET
+    best = {"gain": 0.0}
+    parent = _gini(y)
+    for j in feats:                                        # only m features considered
+        for t in np.unique(X[:, j]):
+            L = X[:, j] <= t
+            if L.sum() < 1 or (~L).sum() < 1: continue
+            child = (L.sum()/n)*_gini(y[L]) + ((~L).sum()/n)*_gini(y[~L])
+            g = parent - child
+            if g > best["gain"]: best = {"gain": g, "j": j, "t": t}
+    if best["gain"] <= 0:
+        node.leaf = True; node.pred = Counter(y).most_common(1)[0][0]; return node
+    L = X[:, best["j"]] <= best["t"]
+    node.leaf = False; node.feature = best["j"]; node.thr = best["t"]
+    node.left  = _grow(X[L],  y[L],  depth+1, max_depth, m, rng)
+    node.right = _grow(X[~L], y[~L], depth+1, max_depth, m, rng)
+    return node
+
+def _predict_one(x, node):
+    while not node.leaf:
+        node = node.left if x[node.feature] <= node.thr else node.right
+    return node.pred
+
+class RandomForestScratch:
+    def __init__(self, n_estimators=100, max_depth=10, max_features="sqrt", seed=0):
+        self.B = n_estimators; self.max_depth = max_depth
+        self.max_features = max_features; self.seed = seed
+
+    def fit(self, X, y):
+        X = np.asarray(X, float); y = np.asarray(y)
+        n, p = X.shape
+        m = int(np.sqrt(p)) if self.max_features == "sqrt" else p
+        self.trees_ = []; self.oob_ = [[] for _ in range(n)]
+        rng = np.random.default_rng(self.seed)
+        for b in range(self.B):
+            idx = rng.integers(0, n, size=n)               # BOOTSTRAP (with replacement)
+            oob = np.setdiff1d(np.arange(n), idx)          # out-of-bag points
+            tree = _grow(X[idx], y[idx], 0, self.max_depth, m, rng)
+            self.trees_.append(tree)
+            for i in oob:                                  # record OOB predictions
+                self.oob_[i].append(_predict_one(X[i], tree))
+        # OOB error: majority vote over the trees that did NOT see each point
+        correct = 0; counted = 0
+        for i in range(n):
+            if self.oob_[i]:
+                pred = Counter(self.oob_[i]).most_common(1)[0][0]
+                correct += (pred == y[i]); counted += 1
+        self.oob_score_ = correct / counted
+        return self
+
+    def predict(self, X):
+        X = np.asarray(X, float)
+        out = []
+        for x in X:                                        # AGGREGATE by majority vote
+            votes = [_predict_one(x, t) for t in self.trees_]
+            out.append(Counter(votes).most_common(1)[0][0])
+        return np.array(out)
+
+# --- demo ---------------------------------------------------------
+from sklearn.datasets import load_iris
+X, y = load_iris(return_X_y=True)
+rf = RandomForestScratch(n_estimators=100, max_depth=6).fit(X, y)
+print("OOB accuracy:", round(rf.oob_score_, 3))
+print("train accuracy:", (rf.predict(X) == y).mean())</code></pre>
+
+<p><strong>Correspondence to the maths.</strong></p>
+<ul>
+  <li><code>rng.integers(0,n,size=n)</code> is the bootstrap sample (§3, §4.4); <code>np.setdiff1d</code> gives the OOB set.</li>
+  <li><code>rng.choice(p, size=m, ...)</code> in <code>_grow</code> is the random feature subset per split, the decorrelation mechanism of §4.3.</li>
+  <li>The OOB loop aggregates, for each point, only the trees that did not train on it, the free validation estimate of §4.4.</li>
+  <li><code>predict</code> is the majority vote of §3; a regression forest would average leaf means instead. scikit-learn's classifier averages the trees' class probabilities and predicts the largest, so the two can differ on close calls.</li>
+</ul>
+
+<h2 id="s22">22. Production Python Implementation</h2>
+
+<pre><code>import numpy as np
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.model_selection import cross_val_score, StratifiedKFold
+from sklearn.inspection import permutation_importance
+from sklearn.metrics import classification_report
+
+# No scaling needed. OOB gives a free validation estimate.
+rf = RandomForestClassifier(
+    n_estimators=500,          # enough that OOB error has plateaued
+    max_features="sqrt",       # m = sqrt(p): the decorrelation knob
+    max_depth=None,            # deep trees: keep bias low, averaging fixes variance
+    min_samples_leaf=1,
+    oob_score=True,            # compute the out-of-bag estimate
+    bootstrap=True,
+    class_weight="balanced",   # handle imbalance
+    n_jobs=-1,                 # trees train in parallel
+    random_state=0,
+)
+rf.fit(X_train, y_train)
+print("OOB score:", rf.oob_score_)                      # free generalisation estimate
+print(classification_report(y_test, rf.predict(X_test)))
+
+# Cross-validated comparison (preferred for final reporting)
+cv = cross_val_score(rf, X_train, y_train, cv=StratifiedKFold(5, shuffle=True, random_state=0))
+print("CV accuracy:", cv.mean(), "+/-", cv.std())
+
+# Feature importance: compare biased MDI vs less-biased permutation importance
+mdi = rf.feature_importances_                            # fast but biased (high-cardinality)
+perm = permutation_importance(rf, X_test, y_test, n_repeats=10, random_state=0, n_jobs=-1)
+# perm.importances_mean is the trustworthy ranking
+
+# Tuning: max_features is the single most impactful RF knob
+from sklearn.model_selection import GridSearchCV
+grid = GridSearchCV(rf, {"max_features": ["sqrt", "log2", 0.5],
+                         "min_samples_leaf": [1, 5, 20]},
+                    cv=5, n_jobs=-1)
+grid.fit(X_train, y_train)
+print("best:", grid.best_params_)</code></pre>
+
+<p><strong>Notes.</strong> No scaling pipeline needed. Set <code>oob_score=True</code> for a free estimate; use <code>n_jobs=-1</code> to exploit parallel tree training. Grow trees deep (default) and tune <code>max_features</code> first, since it is the correlation ($\rho$) lever with the biggest effect. Prefer permutation importance over the default MDI for any conclusions.</p>
+
+<h2 id="s23">23. Library Parameters Mapped to Mathematics</h2>
+
+<p><strong><code>sklearn.ensemble.RandomForestClassifier / RandomForestRegressor</code></strong></p>
+<ul>
+  <li><code>n_estimators</code> ($B$): the number of trees; controls the $\frac{1-\rho}{B}\sigma^2$ averaging term (§4.1). More trees → lower variance toward the floor, never overfitting (§10, §11); cost is linear in $B$.</li>
+  <li><code>max_features</code> ($m$): features considered per split; the primary control on inter-tree correlation $\rho$ (§4.3). Smaller → more decorrelation (lower floor) but weaker/noisier trees; <code>'sqrt'</code>/<code>'log2'</code>/fraction/int. The single most impactful RF hyperparameter.</li>
+  <li><code>bootstrap</code>: whether each tree uses a bootstrap resample (§3, §4.4). Enables row-decorrelation and OOB; if <code>False</code>, trees use the full data (only feature randomness remains).</li>
+  <li><code>max_samples</code>: bootstrap sample size (fraction of $n$); smaller further decorrelates trees and speeds training at some accuracy cost.</li>
+  <li><code>oob_score</code>: compute the out-of-bag generalisation estimate (§4.4, §8); a near-free validation number.</li>
+  <li><code>max_depth</code>, <code>min_samples_leaf</code>, <code>min_samples_split</code>, <code>min_impurity_decrease</code>, <code>ccp_alpha</code>: per-tree capacity controls (<a href="../06-decision-trees/">Lecture 6</a>). In RF usually left permissive (deep trees) to keep bias low (§4.2); tighten only for memory/time or very noisy data.</li>
+  <li><code>criterion</code>: impurity measure (Gini/entropy; squared/absolute error) as in <a href="../06-decision-trees/">Lecture 6</a>.</li>
+  <li><code>class_weight</code>: class weighting in each tree's impurity for imbalance (§13).</li>
+  <li><code>n_jobs</code>: parallel workers; trees are independent so this scales near-linearly (§9, §12).</li>
+</ul>
+
+<p><strong><code>ExtraTreesClassifier</code></strong>: same interface but chooses split <em>thresholds</em> at random too, further lowering $\rho$ (§19).</p>
+
+<h2 id="s24">24. Common Interview Questions</h2>
+
+<p><strong>1. Derive why averaging trees reduces variance, and what limits it.</strong><br>
+For $B$ identically distributed trees with variance $\sigma^2$ and pairwise correlation $\rho$, $\operatorname{Var}(\bar Z)=\rho\sigma^2+\frac{1-\rho}{B}\sigma^2$ (expand the variance of the average into $B$ variance and $B(B-1)$ covariance terms). Adding trees drives the second term to 0, but the first term $\rho\sigma^2$ is an irreducible floor set by tree correlation, so the limiting factor is $\rho$, not $B$.</p>
+
+<p><strong>2. What are the two sources of randomness and why is the second essential?</strong><br>
+Bootstrap sampling (rows) and random feature subsets at each split (columns). The second is essential because, without it, a dominant feature makes all trees split similarly (high $\rho$, high variance floor); restricting features per split forces structural diversity, lowering $\rho$, and this is what makes a "Random Forest" beat plain bagging.</p>
+
+<p><strong>3. Why grow the trees deep rather than pruning them?</strong><br>
+Averaging removes variance but not bias (bias of the ensemble = bias of one tree). So the base trees must be low-bias, i.e. deep/unpruned; the forest then fixes their variance. Constraining depth only adds bias the ensemble can't remove.</p>
+
+<p><strong>4. What is OOB error and why is it useful?</strong><br>
+Each bootstrap sample omits ~36.8% ($e^{-1}$) of points; predicting each point with only the trees that didn't see it gives an almost free generalisation estimate without a separate hold-out or CV. It is slightly pessimistic when $B$ is small.</p>
+
+<p><strong>5. How does max_features trade off, and what's a good default?</strong><br>
+Smaller $m$ lowers correlation $\rho$ (lower variance floor) but makes each tree weaker/noisier and more biased; larger $m$ (toward $p$) strengthens trees but correlates them. Defaults $\sqrt p$ (classification) / $p/3$ (regression) are the usual starting points; tune around them. In scikit-learn the regression forest defaults to all $p$ features, so $p/3$ has to be set by hand.</p>
+
+<p><strong>6. Can a Random Forest overfit by adding more trees?</strong><br>
+No: more trees only reduce the $\frac{1-\rho}{B}$ variance term toward the floor; error plateaus. (Overfitting can still arise from base trees on too little data with too many features, but adding trees is safe.) This contrasts with boosting, which can overfit with more iterations.</p>
+
+<p><strong>7. Why are MDI feature importances potentially misleading, and what's the fix?</strong><br>
+Mean-Decrease-in-Impurity favours high-cardinality/continuous features (more split points) and divides credit among correlated ones. Permutation importance on held-out data (drop in accuracy when a feature is shuffled) removes the first problem. It does not remove the second: with a near-duplicate available, shuffling either feature costs little, so correlated features should be grouped.</p>
+
+<p><strong>8. Random Forest vs Gradient Boosting: core difference?</strong><br>
+RF: parallel, deep, low-bias trees averaged to cut <em>variance</em>; robust, little tuning, can't overfit by adding trees. Boosting: sequential shallow trees each correcting the last to cut <em>bias</em>; usually higher accuracy but needs tuning/early stopping and can overfit. RF for robust defaults; boosting for peak accuracy.</p>
+
+<p><strong>9. Why can't a Random Forest extrapolate?</strong><br>
+Every prediction is a vote/average of leaf values, each bounded by training targets in that region; inputs beyond the training range still map to boundary leaves, so predictions saturate at the observed target range and the forest cannot continue a trend.</p>
+
+<p><strong>10. When would you prefer plain bagging or ExtraTrees over a standard RF?</strong><br>
+Plain bagging ($m=p$) if features are few and each split genuinely needs all of them (rare). ExtraTrees when you want even more decorrelation/speed and random thresholds don't hurt. It is sometimes better on noisy data and faster to train.</p>
+
+<p><strong>11. (Debugging) Your RF's OOB score is great but test performance is poor. What might be wrong?</strong><br>
+Likely leakage: duplicated/near-duplicate rows let bootstrap put a point's twin in a tree's training set, inflating OOB; or grouped data violating independence. Deduplicate, use grouped CV, and check for target-derived features. Also verify train/test come from the same distribution.</p>
+
+<p><strong>12. How does the forest's variance depend on $\rho$ and $B$ quantitatively?</strong><br>
+$\operatorname{Var}=\rho\sigma^2+\frac{1-\rho}{B}\sigma^2$. As $B\to\infty$ it $\to\rho\sigma^2$. E.g. $\sigma^2=1$: at $\rho=0.5$, $B=100$ → 0.505; at $\rho=0.1$ → 0.109. Halving $\rho$ roughly halves the floor; increasing $B$ only shaves the already-small second term.</p>
+
+<h2 id="s25">25. Common Misconceptions</h2>
+<ol>
+  <li><strong>"More trees can cause overfitting."</strong> No: adding trees only reduces variance toward the floor $\rho\sigma^2$; error plateaus, it doesn't rise. More trees cost compute, not generalisation.</li>
+  <li><strong>"Random Forest is just bagging."</strong> Bagging is only half of it; the defining ingredient is random feature subsampling per split, which decorrelates trees (lowers $\rho$) and is why RF beats plain bagging.</li>
+  <li><strong>"You should prune the trees in a forest."</strong> Usually not: deep, low-bias trees are wanted; averaging handles the variance. Pruning adds bias the ensemble can't remove.</li>
+  <li><strong>"MDI feature importances are objective truth."</strong> They are biased toward high-cardinality features and describe how the trees split. Use permutation importance for conclusions, and group correlated features.</li>
+  <li><strong>"Random Forests need feature scaling."</strong> They don't: this is inherited from trees; splits are scale-invariant.</li>
+  <li><strong>"A Random Forest can extrapolate like a regression model."</strong> It cannot: predictions are bounded by the training targets' range; it saturates outside the observed data.</li>
+</ol>
+
+<h2 id="s26">26. Exercises</h2>
+
+<h3>Level 1: Conceptual</h3>
+<ol>
+  <li>Explain the two sources of randomness in a Random Forest and what each achieves.</li>
+  <li>Why must base trees be grown deep (low bias) rather than pruned?</li>
+  <li>What is out-of-bag error and why is it "free"?</li>
+  <li>Explain, in terms of $\rho$, why a Random Forest usually beats plain bagged trees.</li>
+  <li>Give two reasons a Random Forest cannot extrapolate and one situation where this matters.</li>
+</ol>
+
+<h3>Level 2: Mathematical</h3>
+<ol>
+  <li>Derive $\operatorname{Var}(\bar Z)=\rho\sigma^2+\frac{1-\rho}{B}\sigma^2$ from the variance of a sum of correlated variables.</li>
+  <li>Show that the fraction of data omitted by a bootstrap sample tends to $e^{-1}$ as $n\to\infty$.</li>
+  <li>With $\sigma^2=2$, compute the ensemble variance for $B=50$ at $\rho=0.3$ and $\rho=0.05$; comment on the roles of the two terms.</li>
+  <li>Explain mathematically why the bias of the ensemble equals the bias of a single tree.</li>
+  <li>If lowering $m$ reduces $\rho$ from 0.4 to 0.15 but raises per-tree $\sigma^2$ from 1.0 to 1.4, compare the variance floors and decide whether the change helps (large $B$).</li>
+  <li>Show that $B$ trees remove a fraction $1-\frac1B$ of the variance that averaging can remove, whatever $\rho$ is. How many trees are needed for 95%? (§6.2)</li>
+</ol>
+
+<h3>Level 3: Applied</h3>
+<ol>
+  <li>Extend the from-scratch forest (§21) to regression (average leaf means) and verify OOB error tracks test error.</li>
+  <li>On a dataset, plot OOB error vs number of trees and confirm the plateau; identify a sensible $B$.</li>
+  <li>Empirically measure the effect of <code>max_features</code>: plot CV accuracy vs $m$ and relate the shape to the $\rho$–$\sigma^2$ trade-off.</li>
+  <li>Compare MDI and permutation importances on data with a high-cardinality feature; explain the discrepancy.</li>
+  <li>Compare a Random Forest with a single tuned decision tree and with gradient boosting on the same tabular data (accuracy, variance across seeds, training time).</li>
+</ol>
+
+<h2 id="s26s">26(s). Solutions</h2>
+
+<h3>Level 1</h3>
+<ol>
+  <li>Bootstrap sampling (each tree sees a different resample of rows) decorrelates via data diversity and enables OOB; random feature subsets per split (columns) force structural diversity by preventing all trees from using the same dominant feature, the main driver of low $\rho$.</li>
+  <li>Averaging removes variance but not bias (ensemble bias = single-tree bias), so the base learners must start with low bias, i.e. deep trees; pruning would inject bias the averaging cannot undo.</li>
+  <li>Each tree omits ~37% of points (its OOB set); predicting each point with only the trees that didn't train on it gives a held-out estimate for every point, reusing the training run, with no extra data or fitting required.</li>
+  <li>Bagging keeps $m=p$, so trees share dominant splits and stay correlated (high $\rho$, high floor $\rho\sigma^2$); feature subsampling lowers $\rho$, dropping the floor and thus the ensemble variance, hence better accuracy/stability.</li>
+  <li>Leaf predictions are means/votes bounded by observed targets, and inputs beyond the training range map to boundary leaves; it cannot continue a trend. Matters e.g. forecasting values above any seen in training (prices, demand); use a linear model/GP.</li>
+</ol>
+
+<h3>Level 2</h3>
+<ol>
+  <li>$\operatorname{Var}(\frac1B\sum Z_b)=\frac1{B^2}[B\sigma^2+B(B-1)\rho\sigma^2]=\frac{\sigma^2}{B}+\frac{B-1}{B}\rho\sigma^2=\rho\sigma^2+\frac{1-\rho}{B}\sigma^2$.</li>
+  <li>$P(\text{point missed})=(1-1/n)^n$; $\ln(1-1/n)^n=n\ln(1-1/n)\to n(-1/n)=-1$, so the probability $\to e^{-1}\approx0.368$.</li>
+  <li>$\rho=0.3$: $0.3(2)+\frac{0.7}{50}(2)=0.6+0.028=0.628$. $\rho=0.05$: $0.05(2)+\frac{0.95}{50}(2)=0.1+0.038=0.138$. The floor (first term) dominates and shrinks with $\rho$; the averaging term is already small at $B=50$.</li>
+  <li>Trees are identically distributed with common mean prediction $\mathbb{E}[\hat f_b]$; the average has $\mathbb{E}[\frac1B\sum_b\hat f_b]=\mathbb{E}[\hat f_b]$, so bias (= $\mathbb{E}[\hat f]-f$) is unchanged by averaging.</li>
+  <li>Floor before: $0.4\times1.0=0.40$; after: $0.15\times1.4=0.21$. The decorrelated setting has the lower floor (0.21 &lt; 0.40), so at large $B$ the change <em>helps</em>: the drop in $\rho$ outweighs the rise in $\sigma^2$.</li>
+  <li>$V_1-V_B=\sigma^2-\rho\sigma^2-\frac{1-\rho}{B}\sigma^2=(1-\rho)\sigma^2\left(1-\frac1B\right)$, and $V_1-V_\infty=(1-\rho)\sigma^2$. The ratio is $1-\frac1B$ for any $\rho&lt;1$. Setting $1-\frac1B=0.95$ gives $B=20$.</li>
+</ol>
+
+<h3>Level 3</h3>
+<ol>
+  <li>The regression forest averaging leaf means yields OOB MSE close to test MSE; both fall and plateau as $B$ grows.</li>
+  <li>OOB error drops steeply then flattens around a few hundred trees; choose $B$ where the curve is flat (further trees add cost, not accuracy).</li>
+  <li>CV accuracy vs $m$ is often unimodal: too small → weak/biased trees, too large → correlated trees. In classification the peak is often near $\sqrt p$; in regression it is often larger, sometimes $m=p$.</li>
+  <li>MDI over-ranks the high-cardinality feature (more thresholds → more apparent impurity reduction); permutation importance on held-out data ranks it by its effect on accuracy, exposing the MDI bias.</li>
+  <li>The forest beats the single tree in accuracy and (especially) in variance across seeds; gradient boosting usually edges out the forest in accuracy but with more tuning and higher seed-to-seed sensitivity, and slower (sequential) training.</li>
+</ol>
+
+<h2 id="s27">27. Summary Cheat Sheet: Random Forest</h2>
+
+<table>
+<thead><tr><th>Attribute</th><th>Summary</th></tr></thead>
+<tbody>
+<tr><td><strong>Problem type</strong></td><td>Supervised classification &amp; regression; bagging ensemble of trees</td></tr>
+<tr><td><strong>Model</strong></td><td>Average/vote of $B$ deep trees, each on a bootstrap sample with random feature subsets</td></tr>
+<tr><td><strong>Key equation</strong></td><td>$\operatorname{Var}=\rho\sigma^2+\frac{1-\rho}{B}\sigma^2$ (variance floor set by tree correlation $\rho$)</td></tr>
+<tr><td><strong>Mechanism</strong></td><td>Low-bias trees + averaging (kills $\frac{1-\rho}{B}$) + decorrelation (lowers $\rho\sigma^2$)</td></tr>
+<tr><td><strong>Fitting</strong></td><td>Independent greedy trees (parallel); no global loss</td></tr>
+<tr><td><strong>Key assumptions</strong></td><td>Low-bias base trees; trees decorrelatable; no distributional assumptions</td></tr>
+<tr><td><strong>Hyperparameters</strong></td><td>n_estimators ($B$), max_features ($m$), tree depth/leaf, bootstrap/max_samples</td></tr>
+<tr><td><strong>Scaling required?</strong></td><td>No (inherited from trees)</td></tr>
+<tr><td><strong>Handles nonlinearities?</strong></td><td>Yes (interactions automatic); axis-aligned, smoothed by averaging</td></tr>
+<tr><td><strong>Handles categoricals?</strong></td><td>Via encoding (native in LightGBM/CatBoost)</td></tr>
+<tr><td><strong>Interpretable?</strong></td><td>Low (importances/PDP/SHAP recover partial insight)</td></tr>
+<tr><td><strong>Probabilities?</strong></td><td>Averaged tree votes, smoother than a single tree, may still need calibration</td></tr>
+<tr><td><strong>Validation</strong></td><td>Free OOB estimate (~37% of data OOB per tree)</td></tr>
+<tr><td><strong>Training cost</strong></td><td>$O(B\,m\,n\log n)$, parallel; prediction $O(Bd)$; memory $O(B\cdot\text{nodes})$</td></tr>
+<tr><td><strong>Main advantages</strong></td><td>High accuracy, low tuning, robust, parallel, OOB, no scaling, handles mixed data</td></tr>
+<tr><td><strong>Major weaknesses</strong></td><td>Not interpretable, no extrapolation, memory/latency, biased MDI, often beaten by boosting</td></tr>
+<tr><td><strong>Ideal use cases</strong></td><td>Tabular data, robust baselines, quick strong models with minimal preprocessing</td></tr>
+</tbody>
+</table>
+
+<p><strong>Connections to carry forward:</strong> the Random Forest crystallises the <em>parallel ensemble</em> idea of reducing variance by averaging many low-bias, decorrelated models. Its central equation $\operatorname{Var}=\rho\sigma^2+\frac{1-\rho}{B}\sigma^2$ is a template you will reuse whenever you average estimators. It stands in deliberate contrast to the next lectures' <em>sequential ensemble</em>: <strong>Gradient Boosting</strong> (<span class="plain-ref" title="Lecture 8 is released in Week 9">coming in Week 9</span>) grows shallow, high-bias trees one at a time, each fitting the previous ensemble's errors, to attack <em>bias</em> rather than variance, the complementary half of the ensemble story. The industrial boosters <strong>XGBoost, LightGBM, CatBoost</strong> (Lectures <span class="plain-ref" title="Lecture 9 is released in Week 10">9</span>–<span class="plain-ref" title="Lecture 11 is released in Week 12">11</span>) then add second-order optimisation, histogram splitting, and clever categorical/ordering tricks on top. Keep three threads in mind as we proceed: the bias–variance trade-off (RF targets variance, boosting targets bias), the decision tree as the universal base learner, and the recurring principle that the diversity of an ensemble's components matters as much as their number.</p>
+</main>
+</div>
+</body>
+</html>

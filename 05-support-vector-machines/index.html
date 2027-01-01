@@ -803,7 +803,7 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 
 <p><strong>SVM vs KNN (<a href="../03-k-nearest-neighbours/">Lecture 3</a>).</strong> Both can be nonlinear and both hinge on distances/inner products (KNN explicitly, kernel SVM implicitly). But the SVM trains a compact, global max-margin model (fast, sparse prediction, better in high dimensions), while KNN is lazy, local, and collapses under the curse of dimensionality. The RBF SVM can be seen as a smarter, regularised, learned-weight cousin of distance-weighted KNN.</p>
 
-<p><strong>SVM vs tree ensembles (Lectures <span class="plain-ref" title="Lecture 7 is released in Week 8">7</span>–<span class="plain-ref" title="Lecture 11 is released in Week 12">11</span>).</strong> GBMs/RF dominate large-$n$ tabular data with mixed feature types and need no scaling; SVMs win on high-dimensional dense/continuous data with a clear margin and limited $n$. For most modern large tabular problems, gradient boosting is the stronger default; SVMs remain excellent for text and small high-dimensional datasets.</p>
+<p><strong>SVM vs tree ensembles (Lectures <a href="../07-random-forest/">7</a>–<span class="plain-ref" title="Lecture 11 is released in Week 12">11</span>).</strong> GBMs/RF dominate large-$n$ tabular data with mixed feature types and need no scaling; SVMs win on high-dimensional dense/continuous data with a clear margin and limited $n$. For most modern large tabular problems, gradient boosting is the stronger default; SVMs remain excellent for text and small high-dimensional datasets.</p>
 
 <h2 id="s20">20. When I Should Use It</h2>
 
