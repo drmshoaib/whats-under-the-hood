@@ -703,7 +703,7 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 <h2 id="s11">11. Bias–Variance Behaviour</h2>
 <ul>
   <li><strong>Underfitting (high bias):</strong> small $C$ (over-soft margin ignoring data) and/or small $\gamma$ (near-linear RBF) or a linear kernel on nonlinear data. Boundary too smooth; high train and test error.</li>
-  <li><strong>Overfitting (high variance):</strong> large $C$ (hard margin chasing every point) and/or large $\gamma$ (each SV a tight bump). Boundary contorts around training points, many bound SVs, low train error but high test error. Extreme $\gamma$ effectively memorises.</li>
+  <li><strong>Overfitting (high variance):</strong> large $C$ (hard margin chasing every point) and/or large $\gamma$ (each SV a tight bump). Boundary contorts around training points, low train error but high test error. Extreme $\gamma$ effectively memorises, with almost every point a support vector.</li>
   <li><strong>The $C$–$\gamma$ interaction:</strong> capacity is set by their combination, which is why they must be tuned jointly on a 2D grid: a large $C$ with a large $\gamma$ is the classic overfitting corner; small–small is the underfitting corner.</li>
   <li><strong>High-dimensional strength:</strong> because capacity is margin-controlled, not dimension-controlled, linear SVMs generalise well when $p\gg n$ (text, genomics), a regime where many models overfit.</li>
   <li><strong>Data size:</strong> more data reduces variance and shrinks the margin uncertainty; but training cost grows steeply for kernel SVMs (§12), capping the usable $n$.</li>
@@ -715,7 +715,7 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 <ul>
   <li><strong>Kernel SVM training:</strong> roughly $O(n^2 p)$ to $O(n^3)$ depending on $C$ and solver; the $n\times n$ Gram matrix dominates. This <em>super-linear scaling in $n$</em> is the SVM's central limitation; kernel SVMs are practical up to ~$10^4$–$10^5$ samples.</li>
   <li><strong>Kernel SVM memory:</strong> $O(n^2)$ for the Gram matrix (or on-the-fly kernel caching), often the binding constraint.</li>
-  <li><strong>Kernel SVM prediction:</strong> $O(n_{sv}\,p)$ per point, since it must evaluate the kernel against every support vector. Slow if the solution is not sparse (many SVs, e.g. heavy class overlap or large $C$).</li>
+  <li><strong>Kernel SVM prediction:</strong> $O(n_{sv}\,p)$ per point, since it must evaluate the kernel against every support vector. Slow if the solution is not sparse (many SVs, e.g. heavy class overlap or small $C$).</li>
   <li><strong>Linear SVM (primal/LIBLINEAR):</strong> $O(np)$ training, $O(p)$ prediction; scales to millions of samples/features. Always prefer the linear SVM's dedicated solvers over a linear kernel in the kernel solver.</li>
 </ul>
 <p><strong>Scalability consequences:</strong> use linear SVMs (or SGD hinge loss) for large or high-dimensional data; reserve kernel SVMs for moderate $n$ where nonlinearity matters. For very large nonlinear problems, approximate kernels (random Fourier features, Nyström) recover kernel-like power at linear cost.</p>
@@ -735,10 +735,10 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 <ul>
   <li><strong>Accuracy, precision, recall, F1</strong>: standard classification metrics; F1/PR under imbalance.</li>
   <li><strong>ROC-AUC / PR-AUC</strong>: use the signed decision function $f(x)=\sum\alpha_i y_i K(x_i,x)+b$ as the ranking score (well-suited to AUC even though it isn't a probability).</li>
-  <li><strong>Number and fraction of support vectors</strong>: an SVM-specific diagnostic doubling as a complexity/overfitting signal: a very high SV fraction warns of overfitting or a poorly chosen kernel/$C$ (§16).</li>
+  <li><strong>Number and fraction of support vectors</strong>: an SVM-specific diagnostic, read alongside the gap between training and validation accuracy: a very high SV fraction can come from an over-large $\gamma$ (overfitting), a very small $C$ (strong regularisation) or heavy class overlap (§16).</li>
   <li><strong>Calibration / log-loss</strong>: only meaningful <em>after</em> Platt/isotonic calibration, since raw SVM outputs are uncalibrated distances. Treat the raw margin scores as rankings, not probabilities.</li>
 </ul>
-<p><strong>Why metrics mislead:</strong> reporting log-loss on uncalibrated SVM scores is meaningless; accuracy under imbalance flatters the majority class; and a great training accuracy with a huge SV fraction signals memorisation, not learning.</p>
+<p><strong>Why metrics mislead:</strong> reporting log-loss on uncalibrated SVM scores is meaningless; accuracy under imbalance flatters the majority class; and a great training accuracy with a huge SV fraction and much lower validation accuracy signals memorisation, not learning.</p>
 
 <h2 id="s15">15. Validation Strategy</h2>
 <ul>
@@ -751,7 +751,7 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 <h2 id="s16">16. Diagnostics</h2>
 <ul>
   <li><strong>$(C,\gamma)$ validation heatmap</strong>: the primary tuning diagnostic; plot CV accuracy over the log-grid to locate the sweet spot and see the underfit/overfit corners directly.</li>
-  <li><strong>Support-vector count/fraction</strong>: too many SVs (approaching $n$) signals overfitting, over-large $\gamma$, or heavy overlap; too few may indicate an over-smooth fit.</li>
+  <li><strong>Support-vector count/fraction</strong>: the count generally falls as $C$ grows, because a narrower margin contains fewer points. A count approaching $n$ with training accuracy far above validation accuracy points to an over-large $\gamma$; when the two accuracies are close, it points to a very small $C$ or heavy overlap.</li>
   <li><strong>Decision-boundary plot (2D)</strong>: visualise how $C$ and $\gamma$ reshape the boundary; the clearest way to see over/underfitting.</li>
   <li><strong>Confusion matrix / ROC curve</strong>: as for any classifier.</li>
   <li><strong>Margin-distribution plot</strong>: histogram of $y_i f(x_i)$; many points near or below the margin indicates a hard problem or poor settings.</li>
@@ -776,7 +776,7 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
   <li><strong>No native probabilities.</strong> Outputs are signed distances; probabilities require Platt scaling, which is approximate and adds cost. <em>Example:</em> feeding raw SVM scores into an expected-cost decision without calibration gives wrong risk estimates.</li>
   <li><strong>Sensitive to $C$, $\gamma$, and kernel choice.</strong> Performance swings widely with hyperparameters; requires careful joint tuning. Bad $\gamma$ silently over- or under-fits.</li>
   <li><strong>Scale-sensitive.</strong> Unscaled features distort the margin/kernel, an easily missed bug.</li>
-  <li><strong>Slow prediction with many SVs.</strong> If the solution isn't sparse (overlap, large $C$), inference cost $O(n_{sv}p)$ balloons.</li>
+  <li><strong>Slow prediction with many SVs.</strong> If the solution isn't sparse (overlap, small $C$), inference cost $O(n_{sv}p)$ balloons.</li>
   <li><strong>Struggles with heavy class overlap.</strong> When there is no real margin, the SVM's advantage evaporates and it may underperform simpler probabilistic models.</li>
   <li><strong>Less interpretable when kernelised.</strong> A linear SVM has weights; an RBF SVM's decision is an opaque sum of kernel bumps.</li>
   <li><strong>Multiclass is add-on.</strong> Native SVMs are binary; multiclass uses one-vs-rest or one-vs-one wrappers, multiplying training cost.</li>
@@ -836,11 +836,11 @@ $$ \alpha_2(1,0)+\alpha_3(2,1)-\alpha_6(1,1)=(2,-2),\qquad \alpha_2+\alpha_3-\al
 class SVMScratch:
     """Soft-margin kernel SVM trained by projected gradient ascent on the dual."""
 
-    def __init__(self, C=1.0, kernel="rbf", gamma=0.5, lr=1e-3, n_iter=2000):
+    def __init__(self, C=1.0, kernel="rbf", gamma=0.5, lr=None, n_iter=2000):
         self.C = C
         self.kernel = kernel
         self.gamma = gamma
-        self.lr = lr
+        self.lr = lr                                        # None: use 1/λ_max(Q)
         self.n_iter = n_iter
 
     def _K(self, A, B):
@@ -852,6 +852,22 @@ class SVMScratch:
         sq = A2 - 2 * A @ B.T + B2
         return np.exp(-self.gamma * sq)
 
+    def _project(self, v, y):
+        """Euclidean projection of v onto {0 ≤ α ≤ C, Σ α_i y_i = 0}.
+
+        The projection is clip(v − λy, 0, C) for a scalar λ. The sum
+        Σ y_i clip(v_i − λy_i, 0, C) is non-increasing in λ, so bisection finds its zero.
+        """
+        hi = np.abs(v).max() + self.C
+        lo = -hi
+        for _ in range(50):
+            lam = (lo + hi) / 2
+            if y @ np.clip(v - lam * y, 0, self.C) > 0:
+                lo = lam
+            else:
+                hi = lam
+        return np.clip(v - (lo + hi) / 2 * y, 0, self.C)
+
     def fit(self, X, y):
         X = np.asarray(X, float)
         y = np.asarray(y, float)                            # labels in {-1, +1}
@@ -861,24 +877,25 @@ class SVMScratch:
         # Dual objective: max_α  Σα − ½ Σ α_i α_j y_i y_j K_ij
         # Gradient wrt α:  1 − (Q α),   where Q_ij = y_i y_j K_ij
         Q = (y[:, None] * y[None, :]) * K
+        # A step of 1/λ_max(Q) guarantees that the dual objective never decreases
+        lr = self.lr if self.lr is not None else 1 / np.linalg.eigvalsh(Q)[-1]
         alpha = np.zeros(n)
         for _ in range(self.n_iter):
             grad = np.ones(n) - Q @ alpha                   # ∂dual/∂α
-            alpha += self.lr * grad
-            alpha = np.clip(alpha, 0, self.C)               # box constraint 0≤α≤C
-            # project onto Σ α_i y_i = 0 (subtract the component along y)
-            alpha -= (alpha @ y) / (y @ y) * y
-            alpha = np.clip(alpha, 0, self.C)
+            alpha = self._project(alpha + lr * grad, y)     # both constraints at once
         self.alpha_ = alpha
         sv = alpha > 1e-5                                   # support vectors
         self.sv_ = sv
         # Bias from free SVs (0 < α < C): b = y_i − Σ_j α_j y_j K(x_j, x_i)
-        free = sv & (alpha < self.C - 1e-5)
+        b_vals = y - (alpha * y) @ K
+        bound = alpha >= self.C - 1e-5
+        free = sv & ~bound
         if free.any():
-            b_vals = y[free] - (self.alpha_ * y) @ K[:, free]
-            self.b_ = b_vals.mean()
+            self.b_ = b_vals[free].mean()
         else:
-            self.b_ = 0.0
+            # No free SV: the KKT conditions only bracket b, so take the midpoint
+            lower = ((y > 0) & ~sv) | ((y < 0) & bound)     # points requiring b ≥ b_vals
+            self.b_ = (b_vals[lower].max() + b_vals[~lower].min()) / 2
         return self
 
     def decision_function(self, X):
@@ -891,15 +908,17 @@ class SVMScratch:
 # --- demo on the worked example -----------------------------------
 X = np.array([[1,1],[2,2],[0,0],[-1,-1]], float)
 y = np.array([1, 1, -1, -1], float)
-model = SVMScratch(C=100, kernel="linear", lr=1e-2, n_iter=5000).fit(X, y)
-print("alpha:", model.alpha_.round(3))     # ~ [1, 0, 1, 0]: SVs are (1,1) and (0,0)
+model = SVMScratch(C=100, kernel="linear").fit(X, y)
+print("alpha:", model.alpha_.round(3))     # [1, 0, 1, 0]: SVs are (1,1) and (0,0)
+print("b:", model.b_.round(3))             # -1.0, as in §6
 print("preds:", model.predict(X))          # [ 1  1 -1 -1]</code></pre>
 
 <p><strong>Correspondence to the maths.</strong></p>
 <ul>
   <li><code>_K</code> builds the kernel matrix $K_{ij}=K(x_i,x_j)$ (§3); the RBF uses the $\|a-b\|^2$ expansion for speed.</li>
   <li><code>Q = (y y^\top)\odot K</code> and <code>grad = 1 - Qα</code> are the dual objective's gradient (§4.3).</li>
-  <li><code>np.clip(alpha,0,C)</code> enforces the box constraint $0\le\alpha_i\le C$; the projection step enforces $\sum_i\alpha_i y_i=0$ (§4.3).</li>
+  <li><code>_project</code> enforces the box constraint $0\le\alpha_i\le C$ and the equality constraint $\sum_i\alpha_i y_i=0$ together (§4.3). Applying the two corrections one after the other can stall at a point that is not the dual optimum: a non-support vector keeps a small positive $\alpha_i$, is counted as a free support vector and biases $b$. Convergence slows as $C$ grows, so increase <code>n_iter</code> when comparing with scikit-learn at large $C$.</li>
+  <li><code>b_</code> averages $y_i-\sum_j\alpha_j y_j K(x_j,x_i)$ over the free support vectors (§5, step 4). When every support vector is at the bound, the KKT conditions give only an interval for $b$, and the code takes its midpoint.</li>
   <li><code>decision_function</code> is the kernelised predictor $\sum_i\alpha_i y_i K(x_i,x)+b$ (§4.5); note $w$ is never formed.</li>
 </ul>
 
@@ -1004,7 +1023,7 @@ Kernel SVM training is $O(n^2)$–$O(n^3)$ with $O(n^2)$ memory (the Gram matrix
 For high-dimensional, small-to-medium-$n$, dense/continuous data with a clear margin (text with TF-IDF, genomics) where margin control generalises well. Choose GBM for large mixed-type tabular data (no scaling needed, handles interactions, scales better).</p>
 
 <p><strong>11. (Debugging) Your RBF SVM gets ~100% train accuracy but poor test accuracy and nearly every point is a support vector. What's wrong?</strong><br>
-$\gamma$ (and/or $C$) is far too large: each SV is a tight bump memorising the training set. Decrease $\gamma$ and/or $C$, and verify features are scaled; a near-100% SV fraction is the overfitting fingerprint.</p>
+$\gamma$ is far too large: each SV is a tight bump memorising the training set. Decrease $\gamma$, re-tune $C$ with it, and verify features are scaled. The fingerprint is a near-100% SV fraction together with a large gap between training and test accuracy; a high SV fraction without that gap points to a very small $C$ or heavy overlap.</p>
 
 <p><strong>12. Is the SVM solution unique? Why?</strong><br>
 The primal/dual are convex QPs, so the optimal $w$ (and the objective value) is unique. The dual $\alpha$ can be non-unique if support vectors are linearly dependent, but the resulting classifier is the same.</p>
